@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Ask X
 // @namespace    0_V userscripts/Ask X
-// @version      1.24.6
-// @update-log   [20261127] v1.24.6 - CustomGreeting: fix non-empty chat & SuperGrok SVG; ModelChips: track drawer reopen; PostGrok: align hover tooltip with More; GrokScrollbars: scroll-only scrollbar; Toolbar: anchor at cursor; GrokState: reset icon on collapse; Settings: add button left of History.
+// @version      1.24.7
+// @update-log   [20261213] v1.24.7 - NoLinkPrompt: adapt to X's forced Grok account-merge modal ("One Grok, everywhere" / "Keep accounts separate") and /i/jf/grok/error?reason=already_linked_keep_separate dead-end by redirecting back to the target Grok URL.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
@@ -5323,18 +5323,40 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   // src/plugins/noLinkPrompt.js
   var HERO = 'img[src*="/jf/grok/entry_hero"]';
   var DONE2 = "data-askx-not-now";
-  var NOT_NOW_LABELS = ["Not now", "暂时不要", "以后再说", "暫時不要", "稍後再說"];
+  var ENTRY_OR_ERROR_RE = /^\/i\/jf\/grok\/(?:entry|error)(?:\/|$)/;
+  var SEPARATE_LABELS = [
+    "Keep accounts separate",
+    "保持账号独立",
+    "保持账户独立",
+    "保持账号分开",
+    "保持帳號分開",
+    "保持帳戶獨立",
+    "独立保留账号",
+    "分开保留账号"
+  ];
+  var NOT_NOW_LABELS = ["Not now", "暂时不要", "以后再说", "暫時不要", "稍後再說", ...SEPARATE_LABELS];
   var norm = (text) => (text || "").replace(/\s+/g, " ").trim().toLowerCase();
+  var SEPARATE_SET = new Set(SEPARATE_LABELS.map(norm));
+  var lastBypassByView = /* @__PURE__ */ new WeakMap();
+  function isVisible(el2) {
+    const r = el2.getBoundingClientRect?.();
+    return Boolean(r && r.width > 0 && r.height > 0);
+  }
   function findNotNow(root) {
     const hero = root.querySelector?.(HERO);
     const dialog = hero?.closest('[role="dialog"]');
     if (!dialog) return null;
-    const buttons = [...dialog.querySelectorAll("button")].filter((b) => norm(b.textContent));
+    const allButtons = [...dialog.querySelectorAll("button")].filter((b) => norm(b.textContent));
+    const visible = allButtons.filter(isVisible);
+    const buttons = visible.length ? visible : allButtons;
     const labels = NOT_NOW_LABELS.map(norm);
     const byText = buttons.find((b) => labels.includes(norm(b.textContent)));
     if (byText) return byText;
     const [agree, next] = buttons;
-    return next && agree.nextElementSibling === next ? next : null;
+    if (!next) return null;
+    if (agree.nextElementSibling === next) return next;
+    if (agree.nextElementSibling?.contains?.(next)) return next;
+    return null;
   }
   function press(button) {
     const view = button.ownerDocument.defaultView;
@@ -5348,45 +5370,75 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     button.dispatchEvent(new view.MouseEvent("mouseup", init));
     button.dispatchEvent(new view.MouseEvent("click", init));
   }
+  function isGrokEntryRoute(loc) {
+    return Boolean(loc?.pathname && ENTRY_OR_ERROR_RE.test(loc.pathname));
+  }
   function redirectPath(loc) {
-    if (!/^\/i\/jf\/grok\/entry/.test(loc.pathname)) return null;
+    if (!isGrokEntryRoute(loc)) return null;
     try {
-      const url = new URL(new URLSearchParams(loc.search).get("redirect") || "", loc.origin);
+      const raw = new URLSearchParams(loc.search).get("redirect");
+      if (!raw) return null;
+      const url = new URL(raw, loc.origin);
       return url.origin === loc.origin ? url.pathname + url.search : null;
     } catch {
       return null;
     }
+  }
+  function isMergeAccountPrompt(button) {
+    if (!button) return false;
+    return Boolean(button.closest?.("form")) || SEPARATE_SET.has(norm(button.textContent));
   }
   function goTo(view, path) {
     view.history.pushState({}, "", path);
     view.dispatchEvent(new view.PopStateEvent("popstate", { state: {} }));
   }
   function dismissIn(root) {
+    const doc = root?.nodeType === 9 ? root : root?.ownerDocument;
+    const view = doc?.defaultView;
+    const loc = view?.location;
+    const onEntryRoute = isGrokEntryRoute(loc);
+    const target = redirectPath(loc) || (onEntryRoute ? "/i/grok" : null);
     const button = findNotNow(root);
+    if (onEntryRoute && target && (!button || isMergeAccountPrompt(button))) {
+      const now = Date.now();
+      const prev = lastBypassByView.get(view) || 0;
+      if (now - prev < 300) return false;
+      lastBypassByView.set(view, now);
+      if (button) button.setAttribute(DONE2, "");
+      goTo(view, target);
+      view.setTimeout(() => {
+        if (isGrokEntryRoute(view.location)) goTo(view, target);
+      }, 600);
+      return true;
+    }
     if (!button || button.hasAttribute(DONE2)) return false;
     button.setAttribute(DONE2, "");
-    const view = button.ownerDocument.defaultView;
-    const target = redirectPath(view.location);
     press(button);
     if (target) {
       view.setTimeout(() => {
-        const loc = view.location;
-        if (loc.pathname + loc.search !== target && !redirectPath(loc)) goTo(view, target);
+        const cur = view.location;
+        if (cur.pathname + cur.search !== target) goTo(view, target);
       }, 800);
     }
     return true;
   }
   var observer9 = null;
+  var onPopState = null;
   var noLinkPrompt_default = definePlugin({
     name: "NoLinkPrompt",
-    description: "打开 Grok 时 X 弹出的“One Grok, everywhere”关联账号提示（Agree and continue / Not now），自动点 “Not now” 关掉，不会点同意。",
+    description: "打开 Grok 时 X 弹出的“One Grok, everywhere”关联/合并账号提示（Agree and continue / Not now、Continue / Keep accounts separate 及错误页），自动跳过并回到目标页，不会点同意。",
     icon: ICONS.linkOff,
     tags: ["declutter"],
     enabledByDefault: true,
     start() {
       const doc = app.doc;
+      const view = doc.defaultView;
       dismissIn(doc);
-      observer9 = new doc.defaultView.MutationObserver((records) => {
+      observer9 = new view.MutationObserver((records) => {
+        if (isGrokEntryRoute(view.location)) {
+          dismissIn(doc);
+          return;
+        }
         for (const record of records) {
           for (const node2 of record.addedNodes) {
             if (node2.nodeType !== 1) continue;
@@ -5398,10 +5450,18 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
         }
       });
       observer9.observe(doc.getElementById("layers") || doc.body, { childList: true, subtree: true });
+      onPopState = () => {
+        if (isGrokEntryRoute(view.location)) dismissIn(doc);
+      };
+      view.addEventListener("popstate", onPopState);
     },
     stop() {
       observer9?.disconnect();
       observer9 = null;
+      if (onPopState) {
+        app.doc.defaultView?.removeEventListener("popstate", onPopState);
+        onPopState = null;
+      }
     }
   });
 
@@ -5909,7 +5969,7 @@ ${prompt}` : "{url}";
   });
 
   // src/meta-info.js
-  var META = { name: "Ask X", version: "1.24.6", release: "20261127" };
+  var META = { name: "Ask X", version: "1.24.7", release: "20261213" };
 
   // src/ui/settingsModal.js
   var CATEGORIES = [
