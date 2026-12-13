@@ -8,7 +8,7 @@
 import { definePlugin } from '../api/plugins.js';
 import { app } from '../app.js';
 import { getComposer } from '../drawer.js';
-import { grokRoots, touchesGrok } from '../grok.js';
+import { grokRoots, timeThrottle, touchesGrok } from '../grok.js';
 import { ICONS } from '../icons.js';
 
 const MARK = 'data-askx-no-suggestions';
@@ -41,12 +41,18 @@ export function hideSuggestions(doc = app.doc) {
   return rows.size;
 }
 
-// Runs inside the observer callback (before paint) so the row never flashes
-// in and then disappears, and only when Grok itself changed.
-function onMutations(records) {
-  if (!touchesGrok(records, app.doc)) return;
+let scheduleNoSugg = null;
+
+function runHideSuggestions() {
+  if (!observer) return;
   observer.disconnect();
-  try { hideSuggestions(); } finally { observer.observe(app.doc.body, { childList: true, subtree: true }); }
+  try { hideSuggestions(); } finally {
+    if (observer && app.doc.body) observer.observe(app.doc.body, { childList: true, subtree: true });
+  }
+}
+
+function onMutations(records) {
+  if (touchesGrok(records, app.doc)) scheduleNoSugg?.();
 }
 
 export default definePlugin({
@@ -63,11 +69,14 @@ export default definePlugin({
       style.textContent = `[${MARK}] { display: none !important; }`;
       (doc.head || doc.documentElement).appendChild(style);
     }
+    scheduleNoSugg = timeThrottle(doc.defaultView, runHideSuggestions, 120);
     hideSuggestions();
     observer = new doc.defaultView.MutationObserver(onMutations);
     observer.observe(doc.body, { childList: true, subtree: true });
   },
   stop() {
+    scheduleNoSugg?.cancel();
+    scheduleNoSugg = null;
     observer?.disconnect();
     observer = null;
     app.doc.getElementById('askx-no-suggestions')?.remove();

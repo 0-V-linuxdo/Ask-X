@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Ask X
 // @namespace    0_V userscripts/Ask X
-// @version      1.24.5
-// @update-log   [20261106] v1.24.5 - Lists in Grok replies: 4px between items instead of gaps larger than between paragraphs, a little space before and after the list, and bullets at the text edge instead of deeply indented.
+// @version      1.24.6
+// @update-log   [20261127] v1.24.6 - CustomGreeting: fix non-empty chat & SuperGrok SVG; ModelChips: track drawer reopen; PostGrok: align hover tooltip with More; GrokScrollbars: scroll-only scrollbar; Toolbar: anchor at cursor; GrokState: reset icon on collapse; Settings: add button left of History.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
@@ -636,15 +636,16 @@ ${PAD}` : "";
     return null;
   }
   var clear = (bg) => !bg || bg === "transparent" || /rgba\(0, 0, 0, 0\)/.test(bg);
+  var isEndAligned = (v) => /^(?:flex-end|flow-end|end|right)$/.test(String(v || "").trim());
   function isUserMessage(textBlock) {
     if (textBlock.closest('button, [role="button"], a')) return false;
     const view = textBlock.ownerDocument.defaultView;
     for (let node2 = textBlock.parentElement, depth = 0; node2 && depth < 2; node2 = node2.parentElement, depth += 1) {
       if (clear(view.getComputedStyle(node2).backgroundColor)) continue;
+      const parentStyle = node2.parentElement ? view.getComputedStyle(node2.parentElement) : null;
       const column = node2.parentElement?.parentElement;
-      const align = column ? view.getComputedStyle(node2.parentElement).alignItems : "";
-      const outer = column ? view.getComputedStyle(column).alignItems : "";
-      return align === "flex-end" || outer === "flex-end";
+      const outerStyle = column ? view.getComputedStyle(column) : null;
+      return isEndAligned(parentStyle?.alignItems) || isEndAligned(parentStyle?.justifyContent) || isEndAligned(outerStyle?.alignItems) || isEndAligned(outerStyle?.justifyContent);
     }
     return false;
   }
@@ -777,10 +778,10 @@ ${PAD}` : "";
       if (!target) continue;
       if (target.closest(DRAWER) || page && target.closest("main")) return true;
       for (const node2 of record.addedNodes) {
-        if (node2.nodeType === 1 && (node2.matches(DRAWER) || node2.querySelector(DRAWER))) return true;
+        if (node2.nodeType === 1 && (node2.matches(DRAWER) || node2.childElementCount > 0 && node2.querySelector(DRAWER))) return true;
       }
       for (const node2 of record.removedNodes) {
-        if (node2.nodeType === 1 && (node2.matches(DRAWER) || node2.querySelector(DRAWER))) return true;
+        if (node2.nodeType === 1 && (node2.matches(DRAWER) || node2.childElementCount > 0 && node2.querySelector(DRAWER))) return true;
       }
     }
     return false;
@@ -988,7 +989,7 @@ ${PAD}` : "";
       return Promise.resolve("empty");
     }
     holder.dataset.state = "loading";
-    const token = /* @__PURE__ */ Symbol("paint");
+    const token = Symbol("paint");
     holder._askxPaint = token;
     return resolveIcon(value).then((dataUrl) => {
       if (holder._askxPaint !== token) return "stale";
@@ -1228,15 +1229,22 @@ ${PAD}` : "";
       pending2 = 0;
       closePromptMenu();
       current2 = null;
+      lastPoint = null;
       bar2.hidden = true;
     }
-    function place2(rect) {
+    let lastPoint = null;
+    let downPoint = null;
+    let downText = "";
+    function place2(rect, point) {
       bar2.hidden = false;
       const w = bar2.offsetWidth || 40;
       const h = bar2.offsetHeight || 36;
-      const left = Math.min(win.innerWidth - w - 8, Math.max(8, rect.left));
-      let top = rect.top - h - 8;
-      if (top < 8) top = Math.min(win.innerHeight - h - 8, rect.bottom + 8);
+      const anchorX = point ? point.x - w / 2 : rect.left;
+      const anchorTop = point ? point.y - h - 10 : rect.top - h - 8;
+      const anchorBottom = point ? point.y + 12 : rect.bottom + 8;
+      const left = Math.min(win.innerWidth - w - 8, Math.max(8, anchorX));
+      let top = anchorTop;
+      if (top < 8) top = Math.min(win.innerHeight - h - 8, anchorBottom);
       bar2.style.left = `${Math.round(left)}px`;
       bar2.style.top = `${Math.round(top)}px`;
     }
@@ -1245,6 +1253,7 @@ ${PAD}` : "";
       if (sel2 && sel2.context !== builtFor) build2(sel2.context);
       if (!sel2 || !buttons.length) {
         hide();
+        lastPoint = null;
         if (Date.now() > quietUntil) lastPicked = "";
         return;
       }
@@ -1252,15 +1261,20 @@ ${PAD}` : "";
         hide();
         return;
       }
+      if (!bar2.hidden && current2 && current2.text === sel2.text) {
+        current2 = sel2;
+        return;
+      }
       lastPicked = "";
       current2 = sel2;
-      place2(sel2.rect);
+      place2(sel2.rect, lastPoint);
     }
     let dragging = false;
     const KEY_PAUSE_MS = 350;
     function schedule7(event) {
       if (event?.target?.closest?.(`.${ROOT_CLASS}, .askx-prompt-menu`)) return;
       win.clearTimeout(timer3);
+      if (event?.type === "keyup") lastPoint = null;
       if (event?.type === "selectionchange" || event?.type === "keyup") {
         if (dragging) return;
         timer3 = win.setTimeout(refresh2, KEY_PAUSE_MS);
@@ -1271,11 +1285,33 @@ ${PAD}` : "";
     function onDown(event) {
       if (event.button !== 0 || event.target?.closest?.(`.${ROOT_CLASS}, .askx-prompt-menu`)) return;
       dragging = true;
+      lastPoint = null;
+      downPoint = { x: event.clientX, y: event.clientY };
+      downText = win.getSelection?.()?.toString() || "";
       win.clearTimeout(timer3);
       hide();
     }
     function onUp(event) {
+      const wasDragging = dragging;
       dragging = false;
+      if (!wasDragging || event.button !== 0 || event.target?.closest?.(`.${ROOT_CLASS}, .askx-prompt-menu`)) return;
+      const sel2 = currentSelection(win);
+      if (!sel2) {
+        lastPoint = null;
+        hide();
+        return;
+      }
+      const moved = downPoint ? Math.hypot(event.clientX - downPoint.x, event.clientY - downPoint.y) : 99;
+      if (moved < 4 && event.detail < 2 && sel2.text === downText) {
+        lastPoint = null;
+        hide();
+        return;
+      }
+      const r = sel2.rect;
+      const x = event.clientX;
+      const y = event.clientY;
+      const nearRect = Number.isFinite(x) && Number.isFinite(y) && x >= r.left - 48 && x <= r.right + 48 && y >= r.top - 48 && y <= r.bottom + 48;
+      lastPoint = nearRect ? { x, y } : null;
       schedule7(event);
     }
     bar2.addEventListener("mousedown", (event) => {
@@ -2874,6 +2910,7 @@ ${PAD}` : "";
   var kind = "wait";
   var streaming = false;
   var finished = null;
+  var wasDrawerOpen = false;
   function composerText(doc) {
     for (const root of grokRoots(doc)) {
       const field3 = getComposer(root);
@@ -2891,6 +2928,9 @@ ${PAD}` : "";
     return "wait";
   }
   function apply(doc = app.doc) {
+    const drawerOpen = isDrawerOpen(doc);
+    if ((drawerOpen || wasDrawerOpen && !drawerOpen) && !streaming && finished) finished = null;
+    wasDrawerOpen = drawerOpen;
     const typed = composerText(doc);
     if (finished && !streaming && typed) finished = null;
     const conversation = grokRoots(doc).length ? hasConversation(doc) : null;
@@ -3173,9 +3213,12 @@ ${PAD}` : "";
 
   // src/plugins/customGreeting.js
   var MARK3 = "data-askx-greet";
+  var SVG_MARK = "data-askx-greet-svg";
+  var SLOT_CLASS = "askx-greet-slot";
   var PH_MARK = "data-askx-greet-ph";
   var STYLE_ID5 = "askx-greeting";
   var MIN_FONT = 20;
+  var SKIP_GREET = 'button, [role="button"], a, [data-testid="GrokDrawerHeader"], header, nav';
   var DEFAULT_PHRASES = [
     "今天想弄明白点什么？",
     "划一段文字，问问 Grok。",
@@ -3258,24 +3301,65 @@ ${PAD}` : "";
     index = nextIndex(index, list.length, settings8.store.order);
     paint3();
   }
+  function findGreetingSvg(root, composer) {
+    if (!composer) return null;
+    const composerRect = composer.getBoundingClientRect();
+    if (!composerRect.height) return null;
+    for (let branch = composer; branch && branch !== root; branch = branch.parentElement) {
+      const parent = branch.parentElement;
+      if (!parent || !root.contains(parent)) break;
+      for (const child of parent.children) {
+        if (child === branch) break;
+        if (child.matches?.(SKIP_GREET)) continue;
+        const svg3 = child.tagName?.toLowerCase() === "svg" ? child : child.querySelector?.("svg");
+        if (!svg3 || svg3.closest(SKIP_GREET)) continue;
+        if (svg3.hasAttribute(SVG_MARK)) return svg3;
+        const rect = svg3.getBoundingClientRect();
+        if (rect.width >= 100 && rect.height >= 20 && rect.bottom <= composerRect.top + 48) return svg3;
+      }
+    }
+    return null;
+  }
+  function ensureSvgSlot(svg3) {
+    const next = svg3.nextElementSibling;
+    if (next?.classList.contains(SLOT_CLASS)) return next;
+    const slot = svg3.ownerDocument.createElement("div");
+    slot.className = SLOT_CLASS;
+    svg3.after(slot);
+    return slot;
+  }
+  function hasConversationContent(root) {
+    if (getMessages(root).length) return true;
+    if (findButton(root, xLabels().newChat)) return true;
+    if (root.querySelector('ul, ol, pre, [aria-label="Copy text"], [aria-label="Regenerate"], [aria-label="复制文本"], [aria-label="重新生成"]')) return true;
+    return false;
+  }
   function findGreeting(root) {
-    if (getMessages(root).length) return null;
+    if (hasConversationContent(root)) return null;
     const view = root.ownerDocument.defaultView;
     const composer = getComposer(root);
+    if (!composer) return null;
     const painted = root.querySelector(`[${MARK3}]`);
-    if (painted && !(composer && (painted.contains(composer) || composer.contains(painted))) && parseFloat(painted.style.getPropertyValue("--askx-greet-size")) >= MIN_FONT) return painted;
+    if (painted && !(painted.contains(composer) || composer.contains(painted)) && !painted.closest(SKIP_GREET) && parseFloat(painted.style.getPropertyValue("--askx-greet-size")) >= MIN_FONT) return painted;
     for (const el2 of root.querySelectorAll("span, h1, h2, div[dir]")) {
       if (el2.childElementCount || !el2.textContent.trim()) continue;
-      if (composer && (el2.contains(composer) || composer.contains(el2))) continue;
-      if (el2.closest('button, [role="button"], a')) continue;
+      if (el2.contains(composer) || composer.contains(el2)) continue;
+      if (el2.closest(SKIP_GREET)) continue;
       if (parseFloat(view.getComputedStyle(el2).fontSize) < MIN_FONT) continue;
       const heading = el2.closest("h1, h2, h3");
-      return heading && root.contains(heading) ? heading : el2;
+      return heading && root.contains(heading) && !heading.closest(SKIP_GREET) ? heading : el2;
+    }
+    const heroSvg = findGreetingSvg(root, composer);
+    if (heroSvg) {
+      heroSvg.setAttribute(SVG_MARK, "");
+      const slot = ensureSvgSlot(heroSvg);
+      slot.style.setProperty("--askx-greet-size", "28px");
+      return slot;
     }
     return null;
   }
   function css() {
-    return `[${MARK3}]{font-size:0!important;white-space:normal!important}[${MARK3}]>*{display:none!important}[${MARK3}]::after{content:attr(${MARK3});display:inline-block;max-width:100%;font-size:var(--askx-greet-size,26px);line-height:1.3;white-space:normal;overflow-wrap:anywhere;text-wrap:balance}[${MARK3}][data-askx-greet-click]{cursor:pointer}`;
+    return `[${MARK3}]{font-size:0!important;white-space:normal!important}[${MARK3}]>*{display:none!important}[${MARK3}]::after{content:attr(${MARK3});display:inline-block;max-width:100%;font-size:var(--askx-greet-size,26px);line-height:1.3;white-space:normal;overflow-wrap:anywhere;text-wrap:balance}[${MARK3}][data-askx-greet-click]{cursor:pointer}[${SVG_MARK}]{display:none!important}.${SLOT_CLASS}{display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;text-align:center;color:inherit}`;
   }
   function clearMarks(doc) {
     for (const el2 of doc.querySelectorAll(`[${MARK3}]`)) {
@@ -3283,6 +3367,8 @@ ${PAD}` : "";
       el2.removeAttribute("data-askx-greet-click");
       el2.style.removeProperty("--askx-greet-size");
     }
+    for (const slot of doc.querySelectorAll(`.${SLOT_CLASS}`)) slot.remove();
+    for (const svg3 of doc.querySelectorAll(`[${SVG_MARK}]`)) svg3.removeAttribute(SVG_MARK);
     for (const el2 of doc.querySelectorAll(`[${PH_MARK}]`)) {
       el2.setAttribute("placeholder", el2.getAttribute(PH_MARK));
       el2.removeAttribute(PH_MARK);
@@ -3299,7 +3385,7 @@ ${PAD}` : "";
     let painted = 0;
     const titles = /* @__PURE__ */ new Set();
     for (const root of grokRoots(doc)) {
-      const title = findGreeting(root);
+      const title = text ? findGreeting(root) : null;
       if (title && text) {
         titles.add(title);
         if (!seen.has(title)) {
@@ -3308,7 +3394,9 @@ ${PAD}` : "";
           shownOnce = true;
         }
         const phrase = current();
-        if (!title.hasAttribute(MARK3)) title.style.setProperty("--askx-greet-size", doc.defaultView.getComputedStyle(title).fontSize);
+        if (!title.hasAttribute(MARK3) && !title.style.getPropertyValue("--askx-greet-size")) {
+          title.style.setProperty("--askx-greet-size", doc.defaultView.getComputedStyle(title).fontSize);
+        }
         if (title.getAttribute(MARK3) !== phrase) title.setAttribute(MARK3, phrase);
         if (settings8.store.mode === "manual") title.setAttribute("data-askx-greet-click", "");
         else title.removeAttribute("data-askx-greet-click");
@@ -3330,6 +3418,16 @@ ${PAD}` : "";
       el2.removeAttribute(MARK3);
       el2.removeAttribute("data-askx-greet-click");
       el2.style.removeProperty("--askx-greet-size");
+    }
+    for (const slot of doc.querySelectorAll(`.${SLOT_CLASS}`)) {
+      if (titles.has(slot)) continue;
+      const prev = slot.previousElementSibling;
+      if (prev?.hasAttribute?.(SVG_MARK)) prev.removeAttribute(SVG_MARK);
+      slot.remove();
+    }
+    for (const svg3 of doc.querySelectorAll(`[${SVG_MARK}]`)) {
+      if (titles.has(svg3.nextElementSibling)) continue;
+      svg3.removeAttribute(SVG_MARK);
     }
     return painted;
   }
@@ -3433,13 +3531,16 @@ ${PAD}` : "";
   function apply3(doc = app.doc) {
     const drawer = getDrawer(doc);
     if (!drawer) return 0;
-    const open2 = Boolean(getComposer(drawer));
+    if (!getComposer(drawer)) {
+      if (drawer.hasAttribute(MARK4)) clear2(drawer);
+      return 0;
+    }
     const view = doc.defaultView;
     const store = settings9.store;
     const rect = drawer.getBoundingClientRect();
     const shifted = parseFloat(drawer.style.getPropertyValue("--askx-drawer-shift")) || 0;
     const bottom = rect.bottom - shifted;
-    const h = open2 ? targetHeight(store, bottom, view.innerHeight) : 0;
+    const h = targetHeight(store, bottom, view.innerHeight);
     if (!h) {
       if (drawer.hasAttribute(MARK4)) clear2(drawer);
       return 0;
@@ -3449,20 +3550,16 @@ ${PAD}` : "";
       if (drawer.style.getPropertyValue(prop) !== value) drawer.style.setProperty(prop, value);
     };
     set("--askx-drawer-h", `${h}px`);
-    if (full) {
-      const now = drawer.getBoundingClientRect();
-      if (drawer.hasAttribute(MARK4)) set("--askx-drawer-shift", `${Math.round(shifted + FULL_V_GAP - now.top)}px`);
-      else set("--askx-drawer-shift", `${Math.round(view.innerHeight - FULL_V_GAP - bottom)}px`);
-    } else {
-      set("--askx-drawer-shift", "0px");
-    }
     set("--askx-drawer-mr", full ? `${EDGE_GAP}px` : "");
     const side = full ? doc.querySelector('[data-testid="sidebarColumn"]')?.getBoundingClientRect() : null;
     const right = doc.documentElement.clientWidth - EDGE_GAP;
     set("--askx-drawer-w", side?.width ? `${Math.round(right - (side.left - EDGE_GAP))}px` : "");
-    if (!drawer.hasAttribute(MARK4)) {
-      drawer.setAttribute(MARK4, "");
-      if (full) schedule4?.();
+    if (!drawer.hasAttribute(MARK4)) drawer.setAttribute(MARK4, "");
+    if (full) {
+      const now = drawer.getBoundingClientRect();
+      set("--askx-drawer-shift", `${Math.round(shifted + FULL_V_GAP - now.top)}px`);
+    } else {
+      set("--askx-drawer-shift", "0px");
     }
     const layer = layerOf(drawer);
     if (layer) {
@@ -3488,22 +3585,27 @@ ${PAD}` : "";
       if (!doc.getElementById(STYLE_ID6)) {
         const style = doc.createElement("style");
         style.id = STYLE_ID6;
-        style.textContent = `[${MARK4}]{height:var(--askx-drawer-h)!important;max-height:none!important;top:var(--askx-drawer-shift,0px)!important}[${MARK4}][style*="--askx-drawer-mr"]{margin-right:var(--askx-drawer-mr)!important}[${MARK4}][style*="--askx-drawer-w"]{width:var(--askx-drawer-w)!important;max-width:none!important}[${MARK4}]>div:first-child{height:100%!important;min-height:100%!important;max-height:none!important}[${LAYER}]{z-index:1!important}`;
+        style.textContent = `[${MARK4}]{height:var(--askx-drawer-h)!important;max-height:none!important;top:var(--askx-drawer-shift,0px)!important;transition:none!important}[${MARK4}][style*="--askx-drawer-mr"]{margin-right:var(--askx-drawer-mr)!important}[${MARK4}][style*="--askx-drawer-w"]{width:var(--askx-drawer-w)!important;max-width:none!important}[${MARK4}]>div:first-child{height:100%!important;min-height:100%!important;max-height:none!important;transition:none!important}[${LAYER}]{z-index:1!important}`;
         (doc.head || doc.documentElement).appendChild(style);
       }
       schedule4 = frameThrottle(view, () => apply3(doc));
       apply3(doc);
       observer4 = new view.MutationObserver((records) => {
         if (touchesGrok(records, doc)) {
-          schedule4();
+          const d = getDrawer(doc);
+          if (d && !d.hasAttribute(MARK4) && getComposer(d)) apply3(doc);
+          else schedule4();
           watchSizes?.();
         }
       });
       observer4.observe(doc.body, { childList: true, subtree: true });
       onResize = () => {
+        if (!isDrawerOpen(doc)) return;
         schedule4();
         view.clearTimeout(settle);
-        settle = view.setTimeout(() => apply3(doc), 400);
+        settle = view.setTimeout(() => {
+          if (isDrawerOpen(doc)) apply3(doc);
+        }, 400);
       };
       const onMoved = (event) => {
         if (event.propertyName === "transform" || event.propertyName === "top") schedule4();
@@ -3584,11 +3686,13 @@ ${PAD}` : "";
 
   // src/plugins/grokScrollbars.js
   var STYLE_ID7 = "askx-grok-scrollbars";
+  var SCROLL_MARK = "data-askx-scrolling";
+  var SCROLL_HIDE_MS = 800;
   var settings11 = definePluginSettings({
     width: {
       type: OptionType.SELECT,
       label: "粗细",
-      description: "“细”是浏览器的细滚动条；“隐藏”不显示滚动条，仍可用滚轮和触控板滚动。",
+      description: "“细”仅在滚动时显示细滚动条；“隐藏”始终不显示滚动条，仍可用滚轮和触控板滚动。",
       options: [
         { value: "thin", label: "细" },
         { value: "none", label: "隐藏" }
@@ -3599,25 +3703,57 @@ ${PAD}` : "";
   function css2({ width } = settings11.store) {
     const scope = `${GROK}, ${GROK} *, html[${PAGE_FLAG}]`;
     if (width === "none") return `:is(${scope}){scrollbar-width:none!important}`;
-    return `:is(${scope}){scrollbar-width:thin!important;scrollbar-color:rgba(128,134,139,.45) transparent!important}:is(${scope}):hover{scrollbar-color:rgba(128,134,139,.7) transparent!important}`;
+    return `:is(${scope}){scrollbar-width:thin!important;scrollbar-color:transparent transparent!important}:is(${scope})[${SCROLL_MARK}]{scrollbar-color:rgba(128,134,139,.55) transparent!important}:is(${scope})[${SCROLL_MARK}]:hover{scrollbar-color:rgba(128,134,139,.75) transparent!important}`;
   }
   var stop3 = null;
+  var onGrokScroll = null;
+  var scrollTimers = /* @__PURE__ */ new Map();
+  function markScrolling(target, doc) {
+    const view = doc.defaultView;
+    const el2 = target === doc || target === view ? onGrokPage(doc) ? doc.documentElement : null : target?.nodeType === 1 ? target : null;
+    if (!el2) return;
+    if (el2 !== doc.documentElement && !rootOf(el2, doc)) return;
+    if (!el2.hasAttribute(SCROLL_MARK)) el2.setAttribute(SCROLL_MARK, "");
+    const prev = scrollTimers.get(el2);
+    if (prev) view.clearTimeout(prev);
+    scrollTimers.set(el2, view.setTimeout(() => {
+      scrollTimers.delete(el2);
+      el2.removeAttribute(SCROLL_MARK);
+    }, SCROLL_HIDE_MS));
+  }
   var grokScrollbars_default = definePlugin({
     name: "GrokScrollbars",
-    description: "Grok 小窗和 Grok 页面里的滚动条去掉灰色导轨，只留一条细的圆角滑块，悬停时稍微加深。不影响 X 其他页面的滚动条。",
+    description: "Grok 小窗和 Grok 页面里的滚动条去掉灰色导轨，仅在滚动时显示细圆角滑块，停止滚动后自动隐藏。不影响 X 其他页面的滚动条。",
     icon: ICONS.scrollbar,
     tags: ["appearance"],
     enabledByDefault: true,
     settings: settings11,
     start() {
-      addStyle(app.doc, STYLE_ID7, css2());
-      stop3 = watchGrok(app.doc);
+      const doc = app.doc;
+      addStyle(doc, STYLE_ID7, css2());
+      stop3 = watchGrok(doc);
+      onGrokScroll = (event) => markScrolling(event.target, doc);
+      doc.addEventListener("scroll", onGrokScroll, { capture: true, passive: true });
+      doc.defaultView.addEventListener("scroll", onGrokScroll, { passive: true });
     },
     onSettingsChange: () => addStyle(app.doc, STYLE_ID7, css2()),
     stop() {
+      const doc = app.doc;
+      const view = doc.defaultView;
       stop3?.();
       stop3 = null;
-      app.doc.getElementById(STYLE_ID7)?.remove();
+      if (onGrokScroll) {
+        doc.removeEventListener("scroll", onGrokScroll, { capture: true });
+        view.removeEventListener("scroll", onGrokScroll);
+        onGrokScroll = null;
+      }
+      for (const [el2, t] of scrollTimers) {
+        view.clearTimeout(t);
+        el2.removeAttribute(SCROLL_MARK);
+      }
+      scrollTimers.clear();
+      for (const el2 of doc.querySelectorAll(`[${SCROLL_MARK}]`)) el2.removeAttribute(SCROLL_MARK);
+      doc.getElementById(STYLE_ID7)?.remove();
     }
   });
 
@@ -4273,8 +4409,12 @@ ${PAD}` : "";
   }
   function place(entry, root) {
     const items = entry.items;
-    const scroller = items[0] ? scrollerOf(items[0].el) : null;
-    if (!scroller || items.length < 2) {
+    if (!root.isConnected || !getComposer(root) || items.length < 2 || !items[0]?.el?.isConnected) {
+      entry.rail.hidden = true;
+      return;
+    }
+    const scroller = scrollerOf(items[0].el);
+    if (!scroller) {
       entry.rail.hidden = true;
       return;
     }
@@ -4392,7 +4532,7 @@ ${PAD}` : "";
       observer6 = new view.MutationObserver((records) => {
         if (records.every((r) => r.target.closest?.(`.${RAIL}`))) return;
         if (touchesGrok(records, doc)) schedule5();
-        if (touchesLayers(records)) {
+        if (rails.size && touchesLayers(records)) {
           reposition();
           view.clearTimeout(settle2);
           settle2 = view.setTimeout(placeAll, 400);
@@ -4498,6 +4638,32 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     }
   }
   var bar = null;
+  var settleRaf = 0;
+  var settleUntil = 0;
+  var lastBox = "";
+  var stableFrames = 0;
+  function stopSettle(doc) {
+    if (settleRaf) {
+      (doc.defaultView.cancelAnimationFrame || doc.defaultView.clearTimeout)(settleRaf);
+      settleRaf = 0;
+    }
+    settleUntil = 0;
+  }
+  function kickSettle(doc, ms = 500) {
+    const view = doc.defaultView;
+    const end = Date.now() + ms;
+    if (end > settleUntil) settleUntil = end;
+    stableFrames = 0;
+    if (settleRaf) return;
+    const step3 = () => {
+      settleRaf = 0;
+      const alive = render3(doc, true);
+      if (alive && Date.now() < settleUntil && stableFrames < 3) {
+        settleRaf = (view.requestAnimationFrame || ((f) => view.setTimeout(f, 16)))(step3);
+      }
+    };
+    settleRaf = (view.requestAnimationFrame || ((f) => view.setTimeout(f, 16)))(step3);
+  }
   function watchLayers(doc) {
     if (layers) return;
     const host = doc.getElementById("layers");
@@ -4505,24 +4671,30 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     const view = doc.defaultView;
     const now = frameThrottle(view, () => render3(doc));
     let timer3 = 0;
-    layers = new view.MutationObserver(() => {
+    layers = new view.MutationObserver((records) => {
+      const relevant = records.some((r) => r.type === "childList" || r.target?.matches?.(DRAWER));
+      if (!relevant) return;
       now();
       view.clearTimeout(timer3);
-      timer3 = view.setTimeout(() => render3(doc), 400);
+      if (isGrokShown(doc)) {
+        timer3 = view.setTimeout(() => render3(doc), 350);
+      }
     });
-    layers.observe(host, { childList: true, subtree: true });
+    layers.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "data-askx-height"] });
     layers.cancel = () => {
       now.cancel();
       view.clearTimeout(timer3);
     };
   }
-  function render3(doc) {
+  function render3(doc, fromSettle = false) {
     watchLayers(doc);
     const root = grokRoots(doc).find((r) => getComposer(r) && modelButton(r));
     const button = root && modelButton(root);
     const shown2 = MODES.filter((m) => settings14.store[m]);
     const giveBack = () => {
+      stopSettle(doc);
       if (bar) bar.hidden = true;
+      lastBox = "";
       for (const el2 of doc.querySelectorAll(`[${HIDE_BUTTON}]`)) {
         el2.removeAttribute(HIDE_BUTTON);
         el2.style.removeProperty("--askx-chips-w");
@@ -4530,7 +4702,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     };
     if (!button || !shown2.length) {
       giveBack();
-      return;
+      return false;
     }
     if (!bar) {
       bar = doc.createElement("div");
@@ -4560,22 +4732,39 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     }
     const now = currentMode(root);
     for (const chip of bar.children) chip.setAttribute("aria-pressed", String(chip.dataset.mode === now));
-    bar.hidden = false;
+    const wasHidden = bar.hidden;
+    if (wasHidden) {
+      bar.style.visibility = "hidden";
+      bar.hidden = false;
+    }
     const width = bar.offsetWidth;
+    const height = bar.offsetHeight;
     const mode = settings14.store.hideMenuButton ? "replace" : "before";
     if (button.getAttribute(HIDE_BUTTON) !== mode) button.setAttribute(HIDE_BUTTON, mode);
     if (button.style.getPropertyValue("--askx-chips-w") !== `${width}px`) button.style.setProperty("--askx-chips-w", `${width}px`);
     const own = button.getBoundingClientRect();
     if (!own.width || !own.height) {
+      bar.style.removeProperty("visibility");
       giveBack();
-      return;
+      return false;
     }
     const right = mode === "replace" ? own.right : own.left - GAP;
     const left = Math.round(right - width);
-    const top = Math.round(own.top + own.height / 2 - bar.offsetHeight / 2);
+    const top = Math.round(own.top + own.height / 2 - height / 2);
     bar.style.left = `${left}px`;
     bar.style.top = `${top}px`;
-    bar.hidden = isCovered(doc, root, left + bar.offsetWidth / 2, top + bar.offsetHeight / 2);
+    const sig = `${left},${top},${Math.round(own.width)},${Math.round(own.height)}`;
+    if (sig === lastBox) stableFrames += 1;
+    else {
+      lastBox = sig;
+      stableFrames = 0;
+      if (!fromSettle) kickSettle(doc, 500);
+    }
+    if (!fromSettle || stableFrames >= 2) {
+      bar.hidden = isCovered(doc, root, left + width / 2, top + height / 2);
+    }
+    bar.style.removeProperty("visibility");
+    return true;
   }
   function isCovered(doc, root, x, y) {
     if (typeof doc.elementsFromPoint !== "function") return false;
@@ -4584,6 +4773,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   }
   var stop6 = null;
   var onScroll2 = null;
+  var onTransition = null;
   var layers = null;
   var modelChips_default = definePlugin({
     name: "ModelChips",
@@ -4595,10 +4785,18 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     start() {
       const doc = app.doc;
       addStyle(doc, STYLE_ID13, CSS5);
-      stop6 = watchGrok(doc, render3);
-      onScroll2 = () => render3(doc);
+      stop6 = watchGrok(doc, (d) => render3(d));
+      onScroll2 = () => {
+        if (isGrokShown(doc)) render3(doc, true);
+      };
+      onTransition = (event) => {
+        if (!isGrokShown(doc)) return;
+        const t = event.target;
+        if (t?.nodeType === 1 && (t.closest?.("#layers") || t.querySelector?.(DRAWER))) render3(doc);
+      };
       doc.defaultView.addEventListener("resize", onScroll2);
       doc.addEventListener("scroll", onScroll2, { capture: true, passive: true });
+      doc.addEventListener("transitionend", onTransition, true);
       render3(doc);
     },
     onSettingsChange: () => render3(app.doc),
@@ -4606,8 +4804,13 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
       const doc = app.doc;
       stop6?.();
       stop6 = null;
+      stopSettle(doc);
       doc.defaultView.removeEventListener("resize", onScroll2);
       doc.removeEventListener("scroll", onScroll2, { capture: true });
+      if (onTransition) {
+        doc.removeEventListener("transitionend", onTransition, true);
+        onTransition = null;
+      }
       layers?.disconnect();
       layers?.cancel();
       layers = null;
@@ -5264,7 +5467,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   }
   var TIP_MARK = "data-askx-tip";
   var STYLE_ID18 = "askx-post-grok";
-  var CSS8 = `[${TIP_MARK}]{font-size:0!important}[${TIP_MARK}]::after{content:attr(${TIP_MARK});font-size:11px;line-height:12px;white-space:nowrap}`;
+  var CSS8 = `[${TIP_MARK}]{display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:0!important;line-height:0!important}[${TIP_MARK}]>*{display:none!important}[${TIP_MARK}]::after{content:attr(${TIP_MARK});display:block;font-size:11px;line-height:12px;font-weight:500;white-space:nowrap}`;
   function tooltipText() {
     const custom = String(settings18.store.tooltip || "").trim();
     return custom || String(settings18.store.prompt || "").trim().split("\n")[0];
@@ -5274,15 +5477,24 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   function onOver(event) {
     hovered = postGrokButton(event.target);
   }
+  function centerTip(box, anchor) {
+    const btnRect = anchor.getBoundingClientRect();
+    const tipRect = box.getBoundingClientRect();
+    const curLeft = parseFloat(box.style.left);
+    if (!btnRect.width || !tipRect.width || !Number.isFinite(curLeft)) return;
+    const delta = btnRect.left + btnRect.width / 2 - (tipRect.left + tipRect.width / 2);
+    if (Math.abs(delta) > 0.5) box.style.left = `${Math.round((curLeft + delta) * 100) / 100}px`;
+  }
   function relabel(label3) {
     const text = tooltipText();
-    if (!text || !hovered?.matches(":hover")) return;
+    const anchor = hovered;
+    if (!text || !anchor?.matches(":hover")) return;
     const box = label3.closest('[role="tooltip"]') || label3.parentElement;
-    const before = box.getBoundingClientRect().width;
     label3.setAttribute(TIP_MARK, text);
-    const after = box.getBoundingClientRect().width;
-    const left = parseFloat(box.style.left);
-    if (Number.isFinite(left) && before !== after) box.style.left = `${left + (before - after) / 2}px`;
+    centerTip(box, anchor);
+    label3.ownerDocument.defaultView.requestAnimationFrame?.(() => {
+      if (label3.isConnected && anchor.isConnected) centerTip(box, anchor);
+    });
   }
   function watchTips(doc) {
     const host = doc.getElementById("layers") || doc.body;
@@ -5538,14 +5750,18 @@ ${prompt}` : "{url}";
     for (const el2 of doc.querySelectorAll(`[${MARK9}]`)) if (!rows.has(el2)) el2.removeAttribute(MARK9);
     return rows.size;
   }
-  function onMutations(records) {
-    if (!touchesGrok(records, app.doc)) return;
+  var scheduleNoSugg = null;
+  function runHideSuggestions() {
+    if (!observer10) return;
     observer10.disconnect();
     try {
       hideSuggestions();
     } finally {
-      observer10.observe(app.doc.body, { childList: true, subtree: true });
+      if (observer10 && app.doc.body) observer10.observe(app.doc.body, { childList: true, subtree: true });
     }
+  }
+  function onMutations(records) {
+    if (touchesGrok(records, app.doc)) scheduleNoSugg?.();
   }
   var noSuggestions_default = definePlugin({
     name: "NoSuggestions",
@@ -5561,11 +5777,14 @@ ${prompt}` : "{url}";
         style.textContent = `[${MARK9}] { display: none !important; }`;
         (doc.head || doc.documentElement).appendChild(style);
       }
+      scheduleNoSugg = timeThrottle(doc.defaultView, runHideSuggestions, 120);
       hideSuggestions();
       observer10 = new doc.defaultView.MutationObserver(onMutations);
       observer10.observe(doc.body, { childList: true, subtree: true });
     },
     stop() {
+      scheduleNoSugg?.cancel();
+      scheduleNoSugg = null;
       observer10?.disconnect();
       observer10 = null;
       app.doc.getElementById("askx-no-suggestions")?.remove();
@@ -5690,7 +5909,7 @@ ${prompt}` : "{url}";
   });
 
   // src/meta-info.js
-  var META = { name: "Ask X", version: "1.24.5", release: "20261106" };
+  var META = { name: "Ask X", version: "1.24.6", release: "20261127" };
 
   // src/ui/settingsModal.js
   var CATEGORIES = [
@@ -5923,18 +6142,74 @@ ${prompt}` : "{url}";
 
   // src/plugins/settings.js
   var open = () => openSettings(app.manager, app.doc);
+  var SETTINGS_BTN_CLASS = "askx-header-settings-btn";
+  var SETTINGS_STYLE_ID = "askx-settings-entry-style";
+  var HISTORY_LABELS = ["chat history", "history", "聊天记录", "历史记录", "聊天紀錄", "歷史記錄"];
+  var SETTINGS_ENTRY_CSS = `.${SETTINGS_BTN_CLASS}{display:inline-flex;align-items:center;justify-content:center;flex:none;align-self:center;width:32px;height:32px;padding:0;margin:0 2px 0 0;border:0;border-radius:9999px;background:transparent;color:inherit;cursor:pointer;transition:background-color .15s}.${SETTINGS_BTN_CLASS}:hover{background:rgba(231,233,234,.1)}[data-theme="light"] .${SETTINGS_BTN_CLASS}:hover{background:rgba(15,20,25,.1)}.${SETTINGS_BTN_CLASS} svg{display:block;width:18px;height:18px;pointer-events:none}`;
+  function findHistoryButton(root) {
+    const scope = root.querySelector(HEADER) || root;
+    const buttons = [...scope.querySelectorAll('button, [role="button"]')];
+    return buttons.find((b) => {
+      if (b.classList.contains(SETTINGS_BTN_CLASS)) return false;
+      const aria = (b.getAttribute("aria-label") || "").trim().toLowerCase();
+      const txt = (b.textContent || "").trim().toLowerCase();
+      return HISTORY_LABELS.includes(aria) || HISTORY_LABELS.includes(txt);
+    }) || null;
+  }
+  function syncSettingsButtons(doc = app.doc) {
+    const active = /* @__PURE__ */ new Set();
+    for (const root of grokRoots(doc)) {
+      const hist = findHistoryButton(root);
+      if (!hist || !hist.parentElement) continue;
+      let anchor = hist;
+      while (anchor.parentElement && anchor.parentElement !== root && anchor.parentElement.children.length === 1) {
+        anchor = anchor.parentElement;
+      }
+      const existing = anchor.previousElementSibling?.classList?.contains(SETTINGS_BTN_CLASS) ? anchor.previousElementSibling : null;
+      if (existing) {
+        active.add(existing);
+        continue;
+      }
+      const btn = doc.createElement("button");
+      btn.type = "button";
+      btn.className = SETTINGS_BTN_CLASS;
+      btn.setAttribute("aria-label", "Ask X 设置");
+      btn.title = "Ask X 设置";
+      btn.innerHTML = ICONS.settings;
+      btn.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        open();
+      });
+      anchor.before(btn);
+      active.add(btn);
+    }
+    for (const btn of doc.querySelectorAll(`.${SETTINGS_BTN_CLASS}`)) {
+      if (!active.has(btn)) btn.remove();
+    }
+  }
+  var stopSettingsWatch = null;
   var settings_default = definePlugin({
     name: "Settings",
-    description: "Ask X 的设置界面：插件列表、开关和各插件的设置。从脚本管理器菜单“Ask X 设置”打开。",
+    description: "Ask X 的设置界面：插件列表、开关和各插件的设置。可从脚本管理器菜单“Ask X 设置”或 Grok 历史记录按钮左侧的设置图标打开。",
     icon: ICONS.settings,
     required: true,
     tags: ["developer"],
     start() {
+      const doc = app.doc;
       if (typeof GM_registerMenuCommand === "function") GM_registerMenuCommand("Ask X 设置", open);
-      app.doc.addEventListener("askx:settings", open);
+      doc.addEventListener("askx:settings", open);
+      addStyle(doc, SETTINGS_STYLE_ID, SETTINGS_ENTRY_CSS);
+      stopSettingsWatch = watchGrok(doc, syncSettingsButtons);
+      syncSettingsButtons(doc);
     },
     stop() {
-      app.doc.removeEventListener("askx:settings", open);
+      const doc = app.doc;
+      doc.removeEventListener("askx:settings", open);
+      stopSettingsWatch?.();
+      stopSettingsWatch = null;
+      doc.getElementById(SETTINGS_STYLE_ID)?.remove();
+      for (const btn of doc.querySelectorAll(`.${SETTINGS_BTN_CLASS}`)) btn.remove();
     }
   });
 

@@ -7,7 +7,7 @@
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
 import { getComposer, getDrawer } from '../drawer.js';
-import { frameThrottle, touchesGrok } from '../grok.js';
+import { frameThrottle, isDrawerOpen, touchesGrok } from '../grok.js';
 import { ICONS } from '../icons.js';
 
 const MARK = 'data-askx-height';
@@ -70,14 +70,17 @@ let watchSizes = null;
 export function apply(doc = app.doc) {
   const drawer = getDrawer(doc);
   if (!drawer) return 0;
-  const open = Boolean(getComposer(drawer));
+  if (!getComposer(drawer)) {
+    if (drawer.hasAttribute(MARK)) clear(drawer);
+    return 0;
+  }
   const view = doc.defaultView;
   const store = settings.store;
   const rect = drawer.getBoundingClientRect();
   // Undo our own downward shift to get the bottom edge X chose.
   const shifted = parseFloat(drawer.style.getPropertyValue('--askx-drawer-shift')) || 0;
   const bottom = rect.bottom - shifted;
-  const h = open ? targetHeight(store, bottom, view.innerHeight) : 0;
+  const h = targetHeight(store, bottom, view.innerHeight);
   if (!h) {
     if (drawer.hasAttribute(MARK)) clear(drawer);
     return 0;
@@ -85,25 +88,17 @@ export function apply(doc = app.doc) {
   const full = store.preset === 'sidebar';
   const set = (prop, value) => { if (drawer.style.getPropertyValue(prop) !== value) drawer.style.setProperty(prop, value); };
   set('--askx-drawer-h', `${h}px`);
-  if (full) {
-    // Measure where the drawer actually is now and move it by the
-    // difference, so it lands flush with the top whatever X changed in the
-    // meantime (window height, zoom, X's own layout).
-    const now = drawer.getBoundingClientRect();
-    if (drawer.hasAttribute(MARK)) set('--askx-drawer-shift', `${Math.round(shifted + FULL_V_GAP - now.top)}px`);
-    else set('--askx-drawer-shift', `${Math.round(view.innerHeight - FULL_V_GAP - bottom)}px`);
-  } else {
-    set('--askx-drawer-shift', '0px');
-  }
   set('--askx-drawer-mr', full ? `${EDGE_GAP}px` : '');
   // Wide enough to cover the sidebar column's left edge as well.
   const side = full ? doc.querySelector('[data-testid="sidebarColumn"]')?.getBoundingClientRect() : null;
   const right = doc.documentElement.clientWidth - EDGE_GAP;
   set('--askx-drawer-w', side?.width ? `${Math.round(right - (side.left - EDGE_GAP))}px` : '');
-  if (!drawer.hasAttribute(MARK)) {
-    drawer.setAttribute(MARK, '');
-    // Now that the new size applies, correct the position once more.
-    if (full) schedule?.();
+  if (!drawer.hasAttribute(MARK)) drawer.setAttribute(MARK, '');
+  if (full) {
+    const now = drawer.getBoundingClientRect();
+    set('--askx-drawer-shift', `${Math.round(shifted + FULL_V_GAP - now.top)}px`);
+  } else {
+    set('--askx-drawer-shift', '0px');
   }
   const layer = layerOf(drawer);
   if (layer) {
@@ -136,25 +131,33 @@ export default definePlugin({
       // The full sidebar also moves it down to the window's bottom edge, out
       // to the sidebar's right edge, and lifts its container above the Chat
       // button's (they share one layer; X's menus and dialogs live elsewhere).
-      style.textContent = `[${MARK}]{height:var(--askx-drawer-h)!important;max-height:none!important;top:var(--askx-drawer-shift,0px)!important}`
+      style.textContent = `[${MARK}]{height:var(--askx-drawer-h)!important;max-height:none!important;top:var(--askx-drawer-shift,0px)!important;transition:none!important}`
         + `[${MARK}][style*="--askx-drawer-mr"]{margin-right:var(--askx-drawer-mr)!important}`
         + `[${MARK}][style*="--askx-drawer-w"]{width:var(--askx-drawer-w)!important;max-width:none!important}`
-        + `[${MARK}]>div:first-child{height:100%!important;min-height:100%!important;max-height:none!important}`
+        + `[${MARK}]>div:first-child{height:100%!important;min-height:100%!important;max-height:none!important;transition:none!important}`
         + `[${LAYER}]{z-index:1!important}`;
       (doc.head || doc.documentElement).appendChild(style);
     }
     schedule = frameThrottle(view, () => apply(doc));
     apply(doc);
-    observer = new view.MutationObserver((records) => { if (touchesGrok(records, doc)) { schedule(); watchSizes?.(); } });
+    observer = new view.MutationObserver((records) => {
+      if (touchesGrok(records, doc)) {
+        const d = getDrawer(doc);
+        if (d && !d.hasAttribute(MARK) && getComposer(d)) apply(doc);
+        else schedule();
+        watchSizes?.();
+      }
+    });
     observer.observe(doc.body, { childList: true, subtree: true });
     // X moves the drawer's container itself (a translateY with a 200 ms
     // transition) after a resize and whenever the drawer's size changes.
     // Measuring mid-animation would chase a moving target, so correct when
     // the window changes and again when X's own movement has finished.
     onResize = () => {
+      if (!isDrawerOpen(doc)) return;
       schedule();
       view.clearTimeout(settle);
-      settle = view.setTimeout(() => apply(doc), 400);
+      settle = view.setTimeout(() => { if (isDrawerOpen(doc)) apply(doc); }, 400);
     };
     const onMoved = (event) => { if (event.propertyName === 'transform' || event.propertyName === 'top') schedule(); };
     let watched = null;

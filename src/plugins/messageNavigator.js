@@ -5,7 +5,7 @@
 
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
-import { DRAWER } from '../drawer.js';
+import { DRAWER, getComposer } from '../drawer.js';
 import { activeIndex, frameThrottle, getMessages, grokRoots, jumpTo, overlaidAt, scrollerOf, timeThrottle, touchesGrok, touchesLayers, viewportOf } from '../grok.js';
 import { ICONS } from '../icons.js';
 import { startMessageKeys, stopMessageKeys } from '../messageKeys.js';
@@ -110,8 +110,12 @@ function render(doc, entry, items) {
 
 function place(entry, root) {
   const items = entry.items;
-  const scroller = items[0] ? scrollerOf(items[0].el) : null;
-  if (!scroller || items.length < 2) { entry.rail.hidden = true; return; }
+  if (!root.isConnected || !getComposer(root) || items.length < 2 || !items[0]?.el?.isConnected) {
+    entry.rail.hidden = true;
+    return;
+  }
+  const scroller = scrollerOf(items[0].el);
+  if (!scroller) { entry.rail.hidden = true; return; }
   const view = root.ownerDocument.defaultView;
   const box = root.getBoundingClientRect();
   const { top, bottom } = viewportOf(scroller);
@@ -213,7 +217,7 @@ export default definePlugin({
       if (records.every((r) => r.target.closest?.(`.${RAIL}`))) return;
       if (touchesGrok(records, doc)) schedule();
       // Sheets slide in: look again once they have arrived.
-      if (touchesLayers(records)) {
+      if (rails.size && touchesLayers(records)) {
         reposition();
         view.clearTimeout(settle);
         settle = view.setTimeout(placeAll, 400);

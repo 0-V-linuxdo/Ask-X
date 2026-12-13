@@ -93,8 +93,9 @@ function onKey(event) {
 // X rendered it.
 const TIP_MARK = 'data-askx-tip';
 const STYLE_ID = 'askx-post-grok';
-const CSS = `[${TIP_MARK}]{font-size:0!important}`
-  + `[${TIP_MARK}]::after{content:attr(${TIP_MARK});font-size:11px;line-height:12px;white-space:nowrap}`;
+const CSS = `[${TIP_MARK}]{display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:0!important;line-height:0!important}`
+  + `[${TIP_MARK}]>*{display:none!important}`
+  + `[${TIP_MARK}]::after{content:attr(${TIP_MARK});display:block;font-size:11px;line-height:12px;font-weight:500;white-space:nowrap}`;
 
 export function tooltipText() {
   const custom = String(settings.store.tooltip || '').trim();
@@ -108,17 +109,27 @@ function onOver(event) {
   hovered = postGrokButton(event.target);
 }
 
+function centerTip(box, anchor) {
+  const btnRect = anchor.getBoundingClientRect();
+  const tipRect = box.getBoundingClientRect();
+  const curLeft = parseFloat(box.style.left);
+  if (!btnRect.width || !tipRect.width || !Number.isFinite(curLeft)) return;
+  const delta = btnRect.left + btnRect.width / 2 - (tipRect.left + tipRect.width / 2);
+  if (Math.abs(delta) > 0.5) box.style.left = `${Math.round((curLeft + delta) * 100) / 100}px`;
+}
+
 // A tooltip X just opened while our button is hovered: relabel it and keep
 // it centred under the button.
 function relabel(label) {
   const text = tooltipText();
-  if (!text || !hovered?.matches(':hover')) return;
+  const anchor = hovered;
+  if (!text || !anchor?.matches(':hover')) return;
   const box = label.closest('[role="tooltip"]') || label.parentElement;
-  const before = box.getBoundingClientRect().width;
   label.setAttribute(TIP_MARK, text);
-  const after = box.getBoundingClientRect().width;
-  const left = parseFloat(box.style.left);
-  if (Number.isFinite(left) && before !== after) box.style.left = `${left + (before - after) / 2}px`;
+  centerTip(box, anchor);
+  label.ownerDocument.defaultView.requestAnimationFrame?.(() => {
+    if (label.isConnected && anchor.isConnected) centerTip(box, anchor);
+  });
 }
 
 function watchTips(doc) {

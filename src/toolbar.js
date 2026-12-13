@@ -103,16 +103,24 @@ export function createToolbar({ getButtons, onAsk, recentPrompts = () => [], win
     pending = 0;
     closePromptMenu();
     current = null;
+    lastPoint = null;
     bar.hidden = true;
   }
 
-  function place(rect) {
+  let lastPoint = null;
+  let downPoint = null;
+  let downText = '';
+
+  function place(rect, point) {
     bar.hidden = false;
     const w = bar.offsetWidth || 40;
     const h = bar.offsetHeight || 36;
-    const left = Math.min(win.innerWidth - w - 8, Math.max(8, rect.left));
-    let top = rect.top - h - 8;
-    if (top < 8) top = Math.min(win.innerHeight - h - 8, rect.bottom + 8);
+    const anchorX = point ? point.x - w / 2 : rect.left;
+    const anchorTop = point ? point.y - h - 10 : rect.top - h - 8;
+    const anchorBottom = point ? point.y + 12 : rect.bottom + 8;
+    const left = Math.min(win.innerWidth - w - 8, Math.max(8, anchorX));
+    let top = anchorTop;
+    if (top < 8) top = Math.min(win.innerHeight - h - 8, anchorBottom);
     bar.style.left = `${Math.round(left)}px`;
     bar.style.top = `${Math.round(top)}px`;
   }
@@ -122,6 +130,7 @@ export function createToolbar({ getButtons, onAsk, recentPrompts = () => [], win
     if (sel && sel.context !== builtFor) build(sel.context);
     if (!sel || !buttons.length) {
       hide();
+      lastPoint = null;
       if (Date.now() > quietUntil) lastPicked = '';
       return;
     }
@@ -129,9 +138,13 @@ export function createToolbar({ getButtons, onAsk, recentPrompts = () => [], win
       hide();
       return;
     }
+    if (!bar.hidden && current && current.text === sel.text) {
+      current = sel;
+      return;
+    }
     lastPicked = '';
     current = sel;
-    place(sel.rect);
+    place(sel.rect, lastPoint);
   }
 
   // Show the toolbar only once the selection is finished: after the mouse
@@ -142,6 +155,7 @@ export function createToolbar({ getButtons, onAsk, recentPrompts = () => [], win
   function schedule(event) {
     if (event?.target?.closest?.(`.${ROOT_CLASS}, .askx-prompt-menu`)) return;
     win.clearTimeout(timer);
+    if (event?.type === 'keyup') lastPoint = null;
     if (event?.type === 'selectionchange' || event?.type === 'keyup') {
       if (dragging) return;
       timer = win.setTimeout(refresh, KEY_PAUSE_MS);
@@ -152,11 +166,35 @@ export function createToolbar({ getButtons, onAsk, recentPrompts = () => [], win
   function onDown(event) {
     if (event.button !== 0 || event.target?.closest?.(`.${ROOT_CLASS}, .askx-prompt-menu`)) return;
     dragging = true;
+    lastPoint = null;
+    downPoint = { x: event.clientX, y: event.clientY };
+    downText = win.getSelection?.()?.toString() || '';
     win.clearTimeout(timer);
     hide();
   }
   function onUp(event) {
+    const wasDragging = dragging;
     dragging = false;
+    if (!wasDragging || event.button !== 0 || event.target?.closest?.(`.${ROOT_CLASS}, .askx-prompt-menu`)) return;
+    const sel = currentSelection(win);
+    if (!sel) {
+      lastPoint = null;
+      hide();
+      return;
+    }
+    const moved = downPoint ? Math.hypot(event.clientX - downPoint.x, event.clientY - downPoint.y) : 99;
+    if (moved < 4 && event.detail < 2 && sel.text === downText) {
+      lastPoint = null;
+      hide();
+      return;
+    }
+    const r = sel.rect;
+    const x = event.clientX;
+    const y = event.clientY;
+    const nearRect = Number.isFinite(x) && Number.isFinite(y)
+      && x >= r.left - 48 && x <= r.right + 48
+      && y >= r.top - 48 && y <= r.bottom + 48;
+    lastPoint = nearRect ? { x, y } : null;
     schedule(event);
   }
 

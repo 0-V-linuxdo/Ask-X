@@ -9,14 +9,18 @@
 
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
-import { getComposer } from '../drawer.js';
+import { findButton, getComposer } from '../drawer.js';
 import { getMessages, grokRoots, timeThrottle, touchesGrok } from '../grok.js';
 import { ICONS } from '../icons.js';
+import { xLabels } from '../x-strings.js';
 
 const MARK = 'data-askx-greet';
+const SVG_MARK = 'data-askx-greet-svg';
+const SLOT_CLASS = 'askx-greet-slot';
 const PH_MARK = 'data-askx-greet-ph';
 const STYLE_ID = 'askx-greeting';
 const MIN_FONT = 20;
+const SKIP_GREET = 'button, [role="button"], a, [data-testid="GrokDrawerHeader"], header, nav';
 
 const DEFAULT_PHRASES = [
   '今天想弄明白点什么？',
@@ -108,26 +112,71 @@ function rotate() {
   paint();
 }
 
+function findGreetingSvg(root, composer) {
+  if (!composer) return null;
+  const composerRect = composer.getBoundingClientRect();
+  if (!composerRect.height) return null;
+  for (let branch = composer; branch && branch !== root; branch = branch.parentElement) {
+    const parent = branch.parentElement;
+    if (!parent || !root.contains(parent)) break;
+    for (const child of parent.children) {
+      if (child === branch) break;
+      if (child.matches?.(SKIP_GREET)) continue;
+      const svg = child.tagName?.toLowerCase() === 'svg' ? child : child.querySelector?.('svg');
+      if (!svg || svg.closest(SKIP_GREET)) continue;
+      if (svg.hasAttribute(SVG_MARK)) return svg;
+      const rect = svg.getBoundingClientRect();
+      if (rect.width >= 100 && rect.height >= 20 && rect.bottom <= composerRect.top + 48) return svg;
+    }
+  }
+  return null;
+}
+
+function ensureSvgSlot(svg) {
+  const next = svg.nextElementSibling;
+  if (next?.classList.contains(SLOT_CLASS)) return next;
+  const slot = svg.ownerDocument.createElement('div');
+  slot.className = SLOT_CLASS;
+  svg.after(slot);
+  return slot;
+}
+
+function hasConversationContent(root) {
+  if (getMessages(root).length) return true;
+  if (findButton(root, xLabels().newChat)) return true;
+  if (root.querySelector('ul, ol, pre, [aria-label="Copy text"], [aria-label="Regenerate"], [aria-label="复制文本"], [aria-label="重新生成"]')) return true;
+  return false;
+}
+
 // The empty-chat title: the large leaf text of a root that has no messages.
 export function findGreeting(root) {
-  if (getMessages(root).length) return null;
+  if (hasConversationContent(root)) return null;
   const view = root.ownerDocument.defaultView;
   const composer = getComposer(root);
+  if (!composer) return null;
   // Once painted, the title's own font-size is 0 (see css()), so it would
   // fail the size test below and flip on and off with every repaint, e.g.
   // on each keystroke. Keep it while its recorded size still qualifies.
   const painted = root.querySelector(`[${MARK}]`);
-  if (painted && !(composer && (painted.contains(composer) || composer.contains(painted)))
+  if (painted && !(painted.contains(composer) || composer.contains(painted))
+    && !painted.closest(SKIP_GREET)
     && parseFloat(painted.style.getPropertyValue('--askx-greet-size')) >= MIN_FONT) return painted;
   for (const el of root.querySelectorAll('span, h1, h2, div[dir]')) {
     if (el.childElementCount || !el.textContent.trim()) continue;
-    if (composer && (el.contains(composer) || composer.contains(el))) continue;
-    if (el.closest('button, [role="button"], a')) continue;
+    if (el.contains(composer) || composer.contains(el)) continue;
+    if (el.closest(SKIP_GREET)) continue;
     if (parseFloat(view.getComputedStyle(el).fontSize) < MIN_FONT) continue;
     // X's newer drawer animates its title word by word inside an <h1>;
     // take the whole heading, not one word of it.
     const heading = el.closest('h1, h2, h3');
-    return heading && root.contains(heading) ? heading : el;
+    return heading && root.contains(heading) && !heading.closest(SKIP_GREET) ? heading : el;
+  }
+  const heroSvg = findGreetingSvg(root, composer);
+  if (heroSvg) {
+    heroSvg.setAttribute(SVG_MARK, '');
+    const slot = ensureSvgSlot(heroSvg);
+    slot.style.setProperty('--askx-greet-size', '28px');
+    return slot;
   }
   return null;
 }
@@ -139,7 +188,9 @@ function css() {
   return `[${MARK}]{font-size:0!important;white-space:normal!important}`
     + `[${MARK}]>*{display:none!important}`
     + `[${MARK}]::after{content:attr(${MARK});display:inline-block;max-width:100%;font-size:var(--askx-greet-size,26px);line-height:1.3;white-space:normal;overflow-wrap:anywhere;text-wrap:balance}`
-    + `[${MARK}][data-askx-greet-click]{cursor:pointer}`;
+    + `[${MARK}][data-askx-greet-click]{cursor:pointer}`
+    + `[${SVG_MARK}]{display:none!important}`
+    + `.${SLOT_CLASS}{display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;text-align:center;color:inherit}`;
 }
 
 function clearMarks(doc) {
@@ -148,6 +199,8 @@ function clearMarks(doc) {
     el.removeAttribute('data-askx-greet-click');
     el.style.removeProperty('--askx-greet-size');
   }
+  for (const slot of doc.querySelectorAll(`.${SLOT_CLASS}`)) slot.remove();
+  for (const svg of doc.querySelectorAll(`[${SVG_MARK}]`)) svg.removeAttribute(SVG_MARK);
   for (const el of doc.querySelectorAll(`[${PH_MARK}]`)) {
     el.setAttribute('placeholder', el.getAttribute(PH_MARK));
     el.removeAttribute(PH_MARK);
@@ -166,7 +219,7 @@ export function paint(doc = app.doc) {
   let painted = 0;
   const titles = new Set();
   for (const root of grokRoots(doc)) {
-    const title = findGreeting(root);
+    const title = text ? findGreeting(root) : null;
     if (title && text) {
       titles.add(title);
       // A freshly mounted title means a new empty chat: next phrase.
@@ -176,7 +229,9 @@ export function paint(doc = app.doc) {
         shownOnce = true;
       }
       const phrase = current();
-      if (!title.hasAttribute(MARK)) title.style.setProperty('--askx-greet-size', doc.defaultView.getComputedStyle(title).fontSize);
+      if (!title.hasAttribute(MARK) && !title.style.getPropertyValue('--askx-greet-size')) {
+        title.style.setProperty('--askx-greet-size', doc.defaultView.getComputedStyle(title).fontSize);
+      }
       if (title.getAttribute(MARK) !== phrase) title.setAttribute(MARK, phrase);
       if (settings.store.mode === 'manual') title.setAttribute('data-askx-greet-click', '');
       else title.removeAttribute('data-askx-greet-click');
@@ -200,6 +255,16 @@ export function paint(doc = app.doc) {
     el.removeAttribute(MARK);
     el.removeAttribute('data-askx-greet-click');
     el.style.removeProperty('--askx-greet-size');
+  }
+  for (const slot of doc.querySelectorAll(`.${SLOT_CLASS}`)) {
+    if (titles.has(slot)) continue;
+    const prev = slot.previousElementSibling;
+    if (prev?.hasAttribute?.(SVG_MARK)) prev.removeAttribute(SVG_MARK);
+    slot.remove();
+  }
+  for (const svg of doc.querySelectorAll(`[${SVG_MARK}]`)) {
+    if (titles.has(svg.nextElementSibling)) continue;
+    svg.removeAttribute(SVG_MARK);
   }
   return painted;
 }

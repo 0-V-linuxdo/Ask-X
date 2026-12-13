@@ -8,7 +8,7 @@
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
 import { DRAWER, getComposer, readValue } from '../drawer.js';
-import { getMessages, grokRoots } from '../grok.js';
+import { getMessages, grokRoots, isDrawerOpen } from '../grok.js';
 import { addStyle, watchGrok } from '../grokScope.js';
 import { ICONS } from '../icons.js';
 import { watchStreams } from '../streamWatch.js';
@@ -84,6 +84,7 @@ export function iconFor(style, kind) {
 let kind = 'wait';
 let streaming = false;
 let finished = null; // 'done' | 'error' after a reply ends, until you move on
+let wasDrawerOpen = false;
 
 function composerText(doc) {
   for (const root of grokRoots(doc)) {
@@ -105,6 +106,9 @@ export function nextKind({ streaming: live, finished: last, typed, conversation 
 }
 
 function apply(doc = app.doc) {
+  const drawerOpen = isDrawerOpen(doc);
+  if ((drawerOpen || (wasDrawerOpen && !drawerOpen)) && !streaming && finished) finished = null;
+  wasDrawerOpen = drawerOpen;
   const typed = composerText(doc);
   // Typing a new prompt, or starting over in an empty chat, moves on from
   // the finished state (as Void++ does when the input stops being empty).

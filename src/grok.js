@@ -48,6 +48,7 @@ export function rootOf(node, doc = node?.ownerDocument) {
 }
 
 const clear = (bg) => !bg || bg === 'transparent' || /rgba\(0, 0, 0, 0\)/.test(bg);
+const isEndAligned = (v) => /^(?:flex-end|flow-end|end|right)$/.test(String(v || '').trim());
 
 // A text block (div[dir]) inside a filled bubble whose column aligns its
 // children to the end.
@@ -58,10 +59,10 @@ export function isUserMessage(textBlock) {
   const view = textBlock.ownerDocument.defaultView;
   for (let node = textBlock.parentElement, depth = 0; node && depth < 2; node = node.parentElement, depth += 1) {
     if (clear(view.getComputedStyle(node).backgroundColor)) continue;
+    const parentStyle = node.parentElement ? view.getComputedStyle(node.parentElement) : null;
     const column = node.parentElement?.parentElement;
-    const align = column ? view.getComputedStyle(node.parentElement).alignItems : '';
-    const outer = column ? view.getComputedStyle(column).alignItems : '';
-    return align === 'flex-end' || outer === 'flex-end';
+    const outerStyle = column ? view.getComputedStyle(column) : null;
+    return isEndAligned(parentStyle?.alignItems) || isEndAligned(parentStyle?.justifyContent) || isEndAligned(outerStyle?.alignItems) || isEndAligned(outerStyle?.justifyContent);
   }
   return false;
 }
@@ -206,10 +207,10 @@ export function touchesGrok(records, doc) {
     if (!target) continue;
     if (target.closest(DRAWER) || (page && target.closest('main'))) return true;
     for (const node of record.addedNodes) {
-      if (node.nodeType === 1 && (node.matches(DRAWER) || node.querySelector(DRAWER))) return true;
+      if (node.nodeType === 1 && (node.matches(DRAWER) || (node.childElementCount > 0 && node.querySelector(DRAWER)))) return true;
     }
     for (const node of record.removedNodes) {
-      if (node.nodeType === 1 && (node.matches(DRAWER) || node.querySelector(DRAWER))) return true;
+      if (node.nodeType === 1 && (node.matches(DRAWER) || (node.childElementCount > 0 && node.querySelector(DRAWER)))) return true;
     }
   }
   return false;

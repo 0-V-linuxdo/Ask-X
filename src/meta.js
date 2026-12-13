@@ -10,7 +10,7 @@ export const METADATA = `// ==UserScript==
 // @name         ${NAME}
 // @namespace    0_V userscripts/Ask X
 // @version      ${VERSION}
-// @update-log   [${RELEASE}] v${VERSION} - Lists in Grok replies: 4px between items instead of gaps larger than between paragraphs, a little space before and after the list, and bullets at the text edge instead of deeply indented.
+// @update-log   [${RELEASE}] v${VERSION} - CustomGreeting: fix non-empty chat & SuperGrok SVG; ModelChips: track drawer reopen; PostGrok: align hover tooltip with More; GrokScrollbars: scroll-only scrollbar; Toolbar: anchor at cursor; GrokState: reset icon on collapse; Settings: add button left of History.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js

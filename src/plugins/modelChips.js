@@ -6,8 +6,8 @@
 
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
-import { getComposer } from '../drawer.js';
-import { frameThrottle, grokRoots } from '../grok.js';
+import { DRAWER, getComposer } from '../drawer.js';
+import { frameThrottle, grokRoots, isGrokShown } from '../grok.js';
 import { addStyle, watchGrok } from '../grokScope.js';
 import { ICONS } from '../icons.js';
 import { pageTheme } from '../theme.js';
@@ -94,6 +94,34 @@ export async function chooseMode(root, mode) {
 }
 
 let bar = null;
+let settleRaf = 0;
+let settleUntil = 0;
+let lastBox = '';
+let stableFrames = 0;
+
+function stopSettle(doc) {
+  if (settleRaf) {
+    (doc.defaultView.cancelAnimationFrame || doc.defaultView.clearTimeout)(settleRaf);
+    settleRaf = 0;
+  }
+  settleUntil = 0;
+}
+
+function kickSettle(doc, ms = 500) {
+  const view = doc.defaultView;
+  const end = Date.now() + ms;
+  if (end > settleUntil) settleUntil = end;
+  stableFrames = 0;
+  if (settleRaf) return;
+  const step = () => {
+    settleRaf = 0;
+    const alive = render(doc, true);
+    if (alive && Date.now() < settleUntil && stableFrames < 3) {
+      settleRaf = (view.requestAnimationFrame || ((f) => view.setTimeout(f, 16)))(step);
+    }
+  };
+  settleRaf = (view.requestAnimationFrame || ((f) => view.setTimeout(f, 16)))(step);
+}
 
 // Sheets and dialogs open in X's #layers portal, outside Grok, and slide in:
 // look again once the slide has finished. #layers may mount after start.
@@ -104,16 +132,20 @@ function watchLayers(doc) {
   const view = doc.defaultView;
   const now = frameThrottle(view, () => render(doc));
   let timer = 0;
-  layers = new view.MutationObserver(() => {
+  layers = new view.MutationObserver((records) => {
+    const relevant = records.some((r) => r.type === 'childList' || r.target?.matches?.(DRAWER));
+    if (!relevant) return;
     now();
     view.clearTimeout(timer);
-    timer = view.setTimeout(() => render(doc), 400);
+    if (isGrokShown(doc)) {
+      timer = view.setTimeout(() => render(doc), 350);
+    }
   });
-  layers.observe(host, { childList: true, subtree: true });
+  layers.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'data-askx-height'] });
   layers.cancel = () => { now.cancel(); view.clearTimeout(timer); };
 }
 
-function render(doc) {
+function render(doc, fromSettle = false) {
   watchLayers(doc);
   const root = grokRoots(doc).find((r) => getComposer(r) && modelButton(r));
   const button = root && modelButton(root);
@@ -121,10 +153,12 @@ function render(doc) {
   // Whenever the chips are not shown, X's own model button must be: never
   // leave it hidden with nothing in its place.
   const giveBack = () => {
+    stopSettle(doc);
     if (bar) bar.hidden = true;
+    lastBox = '';
     for (const el of doc.querySelectorAll(`[${HIDE_BUTTON}]`)) { el.removeAttribute(HIDE_BUTTON); el.style.removeProperty('--askx-chips-w'); }
   };
-  if (!button || !shown.length) { giveBack(); return; }
+  if (!button || !shown.length) { giveBack(); return false; }
   if (!bar) {
     bar = doc.createElement('div');
     bar.className = BAR;
@@ -154,22 +188,40 @@ function render(doc) {
   // the text field never runs underneath them: hidden but kept in the layout
   // at the chips' width, or (when it stays visible) pushed right by that
   // width. The chips then sit exactly on that reserved space.
-  bar.hidden = false;
+  const wasHidden = bar.hidden;
+  if (wasHidden) {
+    bar.style.visibility = 'hidden';
+    bar.hidden = false;
+  }
   const width = bar.offsetWidth;
+  const height = bar.offsetHeight;
   const mode = settings.store.hideMenuButton ? 'replace' : 'before';
   if (button.getAttribute(HIDE_BUTTON) !== mode) button.setAttribute(HIDE_BUTTON, mode);
   if (button.style.getPropertyValue('--askx-chips-w') !== `${width}px`) button.style.setProperty('--askx-chips-w', `${width}px`);
   const own = button.getBoundingClientRect();
   // X itself has hidden its button (e.g. while switching chats): no slot.
-  if (!own.width || !own.height) { giveBack(); return; }
+  if (!own.width || !own.height) {
+    bar.style.removeProperty('visibility');
+    giveBack();
+    return false;
+  }
   const right = mode === 'replace' ? own.right : own.left - GAP;
   const left = Math.round(right - width);
-  const top = Math.round(own.top + own.height / 2 - bar.offsetHeight / 2);
+  const top = Math.round(own.top + own.height / 2 - height / 2);
   bar.style.left = `${left}px`;
   bar.style.top = `${top}px`;
-  // The chips float above the page, so step aside when X lays something
-  // over the input box (the History sheet on /i/grok, a dialog…).
-  bar.hidden = isCovered(doc, root, left + bar.offsetWidth / 2, top + bar.offsetHeight / 2);
+  const sig = `${left},${top},${Math.round(own.width)},${Math.round(own.height)}`;
+  if (sig === lastBox) stableFrames += 1;
+  else {
+    lastBox = sig;
+    stableFrames = 0;
+    if (!fromSettle) kickSettle(doc, 500);
+  }
+  if (!fromSettle || stableFrames >= 2) {
+    bar.hidden = isCovered(doc, root, left + width / 2, top + height / 2);
+  }
+  bar.style.removeProperty('visibility');
+  return true;
 }
 
 export function isCovered(doc, root, x, y) {
@@ -180,6 +232,7 @@ export function isCovered(doc, root, x, y) {
 
 let stop = null;
 let onScroll = null;
+let onTransition = null;
 let layers = null;
 
 export default definePlugin({
@@ -192,10 +245,16 @@ export default definePlugin({
   start() {
     const doc = app.doc;
     addStyle(doc, STYLE_ID, CSS);
-    stop = watchGrok(doc, render);
-    onScroll = () => render(doc);
+    stop = watchGrok(doc, (d) => render(d));
+    onScroll = () => { if (isGrokShown(doc)) render(doc, true); };
+    onTransition = (event) => {
+      if (!isGrokShown(doc)) return;
+      const t = event.target;
+      if (t?.nodeType === 1 && (t.closest?.('#layers') || t.querySelector?.(DRAWER))) render(doc);
+    };
     doc.defaultView.addEventListener('resize', onScroll);
     doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    doc.addEventListener('transitionend', onTransition, true);
     render(doc);
   },
   onSettingsChange: () => render(app.doc),
@@ -203,8 +262,13 @@ export default definePlugin({
     const doc = app.doc;
     stop?.();
     stop = null;
+    stopSettle(doc);
     doc.defaultView.removeEventListener('resize', onScroll);
     doc.removeEventListener('scroll', onScroll, { capture: true });
+    if (onTransition) {
+      doc.removeEventListener('transitionend', onTransition, true);
+      onTransition = null;
+    }
     layers?.disconnect();
     layers?.cancel();
     layers = null;

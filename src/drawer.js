@@ -5,7 +5,7 @@ import { appendPrompt } from './text.js';
 import { xLabels } from './x-strings.js';
 
 export const DRAWER = '[data-testid="GrokDrawer"]';
-const HEADER = '[data-testid="GrokDrawerHeader"]';
+export const HEADER = '[data-testid="GrokDrawerHeader"]';
 const PAD = '​';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
