@@ -15,3 +15,9 @@
 
 - Verify in Helium (debug connection) on both Grok surfaces: the side drawer on the timeline and the full page `x.com/i/grok` (empty chat, Private chat, a conversation, History panel open).
 - Grok Private Chat test messages are fine to send; normal chats or posting on X need TC's OK first.
+
+## Repository & hygiene conventions
+
+- **Single source of truth**: `Chat-blocker/Ask-X` (Git remote `0-V-linuxdo/Ask-X`, `main`) is the only source of truth. Always edit under `src/` and `test/`; never hand-edit `Ask X.user.js` directly, and never leave loose copies, `.patch`/`.diff` files, or snapshot folders (e.g. `archive/`, `.askx-*`) in the workspace.
+- **Sync build before pushing**: After `npm run verify` passes, copy `dist/Ask X.user.js` to the repo root `Ask X.user.js` and commit source changes and root `Ask X.user.js` together so `@updateURL` stays in sync with `src/`.
+- **No build/screenshot bloat**: Keep `dist/` gitignored and local-only; do not commit temporary build outputs or acceptance/debug screenshots (`docs/acceptance/`, `docs/screenshots/`) into the repo.
