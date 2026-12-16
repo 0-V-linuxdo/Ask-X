@@ -279,3 +279,42 @@ test('PostGrok: the post button asks with your prompt after the quote, sends, ne
   assert.equal(postGrokButton(doc.getElementById('m')), null);
   assert.equal(postText(doc.querySelector('article')), 'Bonjour @x ça va 🎷');
 });
+
+test('source & PostGrok: ignores quoted <div role="link"> and inline tweetText links on focal/timeline posts', async () => {
+  setup();
+  const { findPostSource } = await import('../src/source.js');
+  const { postGrokButton, postText } = await import('../src/plugins/postGrok.js');
+  const doc = app.doc;
+  // Focal /status/ post: quoted post media link and inline status link appear BEFORE the focal post's <time> link.
+  doc.body.innerHTML = `<article data-testid="tweet">
+    <div data-testid="tweetText">See <a href="/someone/status/1111111111">other post</a></div>
+    <div role="link" tabindex="0" id="quote">
+      <div data-testid="User-Name"><span>Quoted</span></div>
+      <div data-testid="tweetText" id="qtext">Quoted body</div>
+      <a href="/quotedAuthor/status/2222222222/photo/1">img</a>
+    </div>
+    <a href="/focalAuthor/status/3333333333"><time>8:29 PM</time></a>
+    <div role="group">
+      <button aria-label="Grok actions" id="g2"><svg><path d="M0 0"/><path d="M12.745 20.54l10.97-8.19c.539"/></svg></button>
+    </div>
+  </article>`;
+  const art = doc.querySelector('article');
+  // Outer post / PostGrok click gets the focal post's <time> URL, not the inline or quoted link.
+  assert.deepEqual(findPostSource(art, doc), { url: 'https://x.com/focalAuthor/status/3333333333', author: 'focalAuthor' });
+  assert.deepEqual(findPostSource(doc.querySelector('[data-testid="tweetText"]'), doc), { url: 'https://x.com/focalAuthor/status/3333333333', author: 'focalAuthor' });
+  // Selecting text inside the quoted post resolves the quoted post's URL when available.
+  assert.deepEqual(findPostSource(doc.getElementById('qtext'), doc), { url: 'https://x.com/quotedAuthor/status/2222222222', author: 'quotedAuthor' });
+  // Multi-path Grok button inside bottom action bar [role="group"] is matched.
+  assert.equal(postGrokButton(doc.querySelector('#g2 svg')), doc.getElementById('g2'));
+
+  // Image/quote-only outer post: postText() must not borrow the quoted post's tweetText.
+  doc.body.innerHTML = `<article data-testid="tweet">
+    <div role="link" tabindex="0">
+      <div data-testid="User-Name"><span>Quoted</span></div>
+      <div data-testid="tweetText">Quoted only text</div>
+    </div>
+    <a href="/outerAuthor/status/4444444444"><time>1h</time></a>
+  </article>`;
+  assert.equal(postText(doc.querySelector('article')), '');
+  assert.deepEqual(findPostSource(doc.querySelector('[data-testid="tweetText"]'), doc), { url: 'https://x.com/outerAuthor/status/4444444444', author: 'outerAuthor' });
+});

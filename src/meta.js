@@ -10,7 +10,7 @@ export const METADATA = `// ==UserScript==
 // @name         ${NAME}
 // @namespace    0_V userscripts/Ask X
 // @version      ${VERSION}
-// @update-log   [${RELEASE}] v${VERSION} - NoLinkPrompt: adapt to X's forced Grok account-merge modal ("One Grok, everywhere" / "Keep accounts separate") and /i/jf/grok/error?reason=already_linked_keep_separate dead-end by redirecting back to the target Grok URL.
+// @update-log   [${RELEASE}] v${VERSION} - Adapt to X's updated post DOM: prefer the post's own <time> status link and ignore quoted-post (<div role="link">) and inline tweetText links in findPostSource/postText, and match multi-path Grok action buttons in the bottom action bar.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js

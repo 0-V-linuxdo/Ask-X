@@ -12,7 +12,7 @@ import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.j
 import { app } from '../app.js';
 import { addStyle } from '../grokScope.js';
 import { ICONS } from '../icons.js';
-import { findPostSource } from '../source.js';
+import { findPostSource, quotedPostOf } from '../source.js';
 import { ask } from './askGrok.js';
 
 const POST = 'article[data-testid="tweet"]';
@@ -49,12 +49,12 @@ const settings = definePluginSettings({
   }
 });
 
-// X's Grok button inside a post, or null.
+// X's Grok button inside a post (in the bottom action bar on timelines or
+// top-right on focal detail posts), or null.
 export function postGrokButton(target) {
   const button = target?.closest?.('button, [role="button"]');
   if (!button || !button.closest(POST)) return null;
-  const path = button.querySelector('svg path');
-  return path && (path.getAttribute('d') || '').startsWith(GROK_MARK) ? button : null;
+  return [...button.querySelectorAll('svg path')].some((p) => (p.getAttribute('d') || '').startsWith(GROK_MARK)) ? button : null;
 }
 
 // The post's own text (not a quoted post's); only used to tell an empty
@@ -62,7 +62,7 @@ export function postGrokButton(target) {
 // images are turned back into their characters: innerText would break the
 // line around every @mention and link, which X lays out as blocks.
 export function postText(post) {
-  const own = [...post.querySelectorAll(POST_TEXT)].find((el) => el.closest(POST) === post);
+  const own = [...post.querySelectorAll(POST_TEXT)].find((el) => el.closest(POST) === post && !quotedPostOf(el, post));
   if (!own) return '';
   const copy = own.cloneNode(true);
   for (const img of copy.querySelectorAll('img[alt]')) img.replaceWith(img.getAttribute('alt'));
@@ -151,7 +151,7 @@ const PRESS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'touchstart',
 
 export default definePlugin({
   name: 'PostGrok',
-  description: '接管帖子右上角 X 自带的 Grok 按钮：点一下用你自己的提示词（默认“解释一下”）问 Grok 这条帖子，而不是 X 固定的问法；悬停提示也可以自定义；可选自动发送、无痕。',
+  description: '接管帖子上 X 自带的 Grok 按钮：点一下用你自己的提示词（默认“解释一下”）问 Grok 这条帖子，而不是 X 固定的问法；悬停提示也可以自定义；可选自动发送、无痕。',
   icon: ICONS.quote,
   tags: ['composer'],
   enabledByDefault: true,

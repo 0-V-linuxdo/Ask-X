@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Ask X
 // @namespace    0_V userscripts/Ask X
-// @version      1.24.7
-// @update-log   [20261213] v1.24.7 - NoLinkPrompt: adapt to X's forced Grok account-merge modal ("One Grok, everywhere" / "Keep accounts separate") and /i/jf/grok/error?reason=already_linked_keep_separate dead-end by redirecting back to the target Grok URL.
+// @version      1.24.8
+// @update-log   [20261215] v1.24.8 - Adapt to X's updated post DOM: prefer the post's own <time> status link and ignore quoted-post (<div role="link">) and inline tweetText links in findPostSource/postText, and match multi-path Grok action buttons in the bottom action bar.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
@@ -859,15 +859,39 @@ ${PAD}` : "";
     if (anon) return { url: `https://x.com/i/status/${anon[1]}`, author: "" };
     return null;
   }
+  function quotedPostOf(node2, post) {
+    let el2 = asElement(node2);
+    while (el2 && el2 !== post) {
+      if (el2.tagName !== "A" && el2.getAttribute?.("role") === "link" && el2.querySelector?.('[data-testid="User-Name"], [data-testid="tweetText"]')) {
+        return el2;
+      }
+      el2 = el2.parentElement;
+    }
+    return null;
+  }
+  function pickStatusLink(links2, base) {
+    for (const link2 of links2) {
+      const hit = normalizePostUrl(link2.getAttribute("href"), base);
+      if (hit) return hit;
+    }
+    return null;
+  }
   function findPostSource(node2, doc = asElement(node2)?.ownerDocument || document) {
     const base = doc.defaultView?.location?.href || "https://x.com/";
-    const post = asElement(node2)?.closest(POST);
+    const start2 = asElement(node2);
+    const post = start2?.closest(POST);
     if (post) {
-      for (const link2 of post.querySelectorAll('a[href*="/status/"]')) {
-        if (link2.closest(POST) !== post) continue;
-        const hit = normalizePostUrl(link2.getAttribute("href"), base);
-        if (hit) return hit;
+      const quote = quotedPostOf(start2, post);
+      if (quote) {
+        const qLinks = [...quote.querySelectorAll('a[href*="/status/"]')];
+        const qHit = pickStatusLink(qLinks.filter((l) => l.querySelector("time")), base) || pickStatusLink(qLinks.filter((l) => !l.closest('[data-testid="tweetText"]')), base);
+        if (qHit) return qHit;
       }
+      const ownLinks = [...post.querySelectorAll('a[href*="/status/"]')].filter(
+        (l) => l.closest(POST) === post && !quotedPostOf(l, post)
+      );
+      const hit = pickStatusLink(ownLinks.filter((l) => l.querySelector("time") && !l.closest('[data-testid="tweetText"]')), base) || pickStatusLink(ownLinks.filter((l) => !l.closest('[data-testid="tweetText"]')), base);
+      if (hit) return hit;
     }
     return normalizePostUrl(base, base) || { url: "", author: "" };
   }
@@ -5497,11 +5521,10 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   function postGrokButton(target) {
     const button = target?.closest?.('button, [role="button"]');
     if (!button || !button.closest(POST2)) return null;
-    const path = button.querySelector("svg path");
-    return path && (path.getAttribute("d") || "").startsWith(GROK_MARK) ? button : null;
+    return [...button.querySelectorAll("svg path")].some((p) => (p.getAttribute("d") || "").startsWith(GROK_MARK)) ? button : null;
   }
   function postText(post) {
-    const own = [...post.querySelectorAll(POST_TEXT)].find((el2) => el2.closest(POST2) === post);
+    const own = [...post.querySelectorAll(POST_TEXT)].find((el2) => el2.closest(POST2) === post && !quotedPostOf(el2, post));
     if (!own) return "";
     const copy = own.cloneNode(true);
     for (const img of copy.querySelectorAll("img[alt]")) img.replaceWith(img.getAttribute("alt"));
@@ -5570,7 +5593,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   var PRESS = ["pointerdown", "mousedown", "pointerup", "mouseup", "touchstart", "touchend"];
   var postGrok_default = definePlugin({
     name: "PostGrok",
-    description: "接管帖子右上角 X 自带的 Grok 按钮：点一下用你自己的提示词（默认“解释一下”）问 Grok 这条帖子，而不是 X 固定的问法；悬停提示也可以自定义；可选自动发送、无痕。",
+    description: "接管帖子上 X 自带的 Grok 按钮：点一下用你自己的提示词（默认“解释一下”）问 Grok 这条帖子，而不是 X 固定的问法；悬停提示也可以自定义；可选自动发送、无痕。",
     icon: ICONS.quote,
     tags: ["composer"],
     enabledByDefault: true,
@@ -5966,7 +5989,7 @@ ${prompt}` : "{url}";
   });
 
   // src/meta-info.js
-  var META = { name: "Ask X", version: "1.24.7", release: "20261213" };
+  var META = { name: "Ask X", version: "1.24.8", release: "20261215" };
 
   // src/ui/settingsModal.js
   var CATEGORIES = [
