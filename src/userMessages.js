@@ -13,7 +13,7 @@
 
 import { app } from './app.js';
 import { DRAWER } from './drawer.js';
-import { isUserMessage, onGrokPage, rootOf } from './grok.js';
+import { isUserMessage, onGrokPage, rootOf, touchesGrok } from './grok.js';
 
 export const VIEW = 'askx-um';
 const SOURCE = 'data-askx-um-src';
@@ -102,13 +102,15 @@ export function refreshAll(doc = app.doc) {
 export function refreshFromMutations(records, doc = app.doc) {
   const blocks = new Set();
   const scopes = new Set();
+  const layers = doc.getElementById('layers');
   const consider = (node) => {
     const el = node?.nodeType === 1 ? node : node?.parentElement;
     if (!el || isView(el)) return;
     const root = rootOf(el, doc);
     if (!root) {
       // The drawer (or /i/grok's main) itself was just mounted.
-      if (node.nodeType === 1 && (node.matches?.(DRAWER) || node.querySelector?.(DRAWER))) {
+      if (layers && el !== doc.body && el !== doc.documentElement && !layers.contains(el) && !el.contains(layers)) return;
+      if (node.nodeType === 1 && (node.matches?.(DRAWER) || (node.childElementCount > 0 && node.querySelector?.(DRAWER)))) {
         for (const r of roots(doc)) for (const b of r.querySelectorAll('div[dir]')) blocks.add(b);
       }
       return;
@@ -141,6 +143,7 @@ function restoreAll(doc) {
 
 function watcher(doc) {
   const mo = new doc.defaultView.MutationObserver((records) => {
+    if (!touchesGrok(records, doc)) return;
     // Our own insertions would re-trigger the observer; pause while writing.
     mo.disconnect();
     try { refreshFromMutations(records, doc); } finally { if (observer === mo && doc.body) mo.observe(doc.body, OBSERVE); }

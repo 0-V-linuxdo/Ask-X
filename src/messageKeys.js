@@ -6,7 +6,7 @@
 // arrow keys keep scrolling the X timeline everywhere else.
 
 import { app } from './app.js';
-import { getDrawer } from './drawer.js';
+import { DRAWER, getDrawer } from './drawer.js';
 import { activeIndex, getMessages, grokRoots, isTypingTarget, jumpTo, onGrokPage, scrollerOf } from './grok.js';
 
 let onlyUserFn = () => false;
@@ -17,8 +17,7 @@ let overDrawer = false;
 let last = { root: null, idx: -1, at: 0 };
 
 function onPointer(event) {
-  const drawer = getDrawer(app.doc);
-  overDrawer = Boolean(drawer && event.target instanceof app.doc.defaultView.Node && drawer.contains(event.target));
+  overDrawer = Boolean(event.target?.closest?.(DRAWER));
 }
 
 // Which Grok surface the keys should drive right now, if any.
@@ -79,7 +78,7 @@ function onKeyDown(event) {
 export function startMessageKeys(onlyUser = () => false) {
   onlyUserFn = onlyUser;
   app.doc.addEventListener('keydown', onKeyDown, true);
-  app.doc.addEventListener('pointerover', onPointer, true);
+  app.doc.addEventListener('pointerover', onPointer, { capture: true, passive: true });
 }
 
 export function stopMessageKeys() {

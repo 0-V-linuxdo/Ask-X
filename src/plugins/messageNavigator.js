@@ -38,6 +38,7 @@ let observer = null;
 let schedule = null;
 let reposition = null;
 let stopTheme = null;
+let settle = 0;
 let theme = 'dark';
 
 export function navMessages(root) {
@@ -191,7 +192,7 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .${RAIL}-menu, .${RAIL}-tick::after { transition: none; } }
 `;
 
-function onScroll() { reposition?.(); }
+function onScroll() { if (rails.size) reposition?.(); }
 
 export default definePlugin({
   name: 'MessageNavigator',
@@ -212,7 +213,6 @@ export default definePlugin({
     stopTheme = watchTheme(doc, (t) => { theme = t; for (const { rail } of rails.values()) rail.dataset.theme = t; });
     schedule = timeThrottle(view, () => refresh(doc), 150);
     reposition = frameThrottle(view, placeAll);
-    let settle = 0;
     observer = new view.MutationObserver((records) => {
       if (records.every((r) => r.target.closest?.(`.${RAIL}`))) return;
       if (touchesGrok(records, doc)) schedule();
@@ -223,9 +223,9 @@ export default definePlugin({
         settle = view.setTimeout(placeAll, 400);
       }
     });
-    observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
-    view.addEventListener('scroll', onScroll, true);
-    view.addEventListener('resize', onScroll);
+    observer.observe(doc.body, { childList: true, subtree: true });
+    view.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    view.addEventListener('resize', onScroll, { passive: true });
     refresh(doc);
     startMessageKeys(() => !settings.store.showAssistant);
   },
@@ -237,6 +237,8 @@ export default definePlugin({
     const view = app.doc.defaultView;
     observer?.disconnect();
     observer = null;
+    view.clearTimeout(settle);
+    settle = 0;
     view.removeEventListener('scroll', onScroll, true);
     view.removeEventListener('resize', onScroll);
     schedule?.cancel();

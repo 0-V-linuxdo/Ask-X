@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Ask X
 // @namespace    0_V userscripts/Ask X
-// @version      1.24.10
-// @update-log   [20261215] v1.24.10 - Cut timeline & streaming jank: skip non-#layers timeline subtrees in touchesGrok, consolidate 4 duplicate document.body observers onto watchGrok, auto-retarget #layers observers when #layers mounts late, batch postTypography style reads/writes with non-loose caching, short-circuit hideFollowUps action-bar scans, and raise model menu wait to 1s.
+// @version      1.24.11
+// @update-log   [20261215] v1.24.11 - Deep perf & listener audit: guard userMessages observer with touchesGrok so timeline churn never disconnects/re-observes body, stop messageList on first user block, remove characterData observer & non-passive scroll from MessageNavigator (plus clear settle timer on stop), rAF-throttle BetterLinks hover hit-testing, avoid document.querySelector on every pointerover in messageKeys, and scope GrokState input handling to Grok surfaces only.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
@@ -662,11 +662,19 @@ ${PAD}` : "";
     }
     return false;
   }
+  var isUserBlock = (b) => Boolean(b.textContent.trim()) && !b.closest('textarea, [contenteditable="true"], .askx-um') && isUserMessage(b);
+  function firstUserBlock(root) {
+    if (!root) return null;
+    for (const b of root.querySelectorAll("div[dir]")) {
+      if (isUserBlock(b)) return b;
+    }
+    return null;
+  }
   function userBlocks(root) {
-    return [...root.querySelectorAll("div[dir]")].filter((b) => b.textContent.trim() && !b.closest('textarea, [contenteditable="true"], .askx-um') && isUserMessage(b));
+    return [...root.querySelectorAll("div[dir]")].filter(isUserBlock);
   }
   function messageList(root) {
-    const first = root && userBlocks(root)[0];
+    const first = firstUserBlock(root);
     if (!first) return null;
     let row2 = first;
     while (row2.parentElement && row2.parentElement !== root && row2.parentElement.children.length < 3) row2 = row2.parentElement;
@@ -674,7 +682,7 @@ ${PAD}` : "";
   }
   var NOISE = /^(thoughts?|thinking|思考|想法|已思考.*|thought for .*)$/i;
   function summarize(row2, role, max = 60) {
-    const scope = role === "user" ? userBlocks(row2)[0] || row2 : row2;
+    const scope = role === "user" ? firstUserBlock(row2) || row2 : row2;
     const lines = (scope.innerText ?? scope.textContent ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
     const text = lines.filter((l) => !NOISE.test(l)).join(" ").replace(/\s+/g, " ").trim();
     return text.length > max ? `${text.slice(0, max)}…` : text;
@@ -682,11 +690,11 @@ ${PAD}` : "";
   function getMessages(root) {
     const list = messageList(root);
     if (!list) return [];
-    const users2 = new Set(userBlocks(list));
+    const users2 = userBlocks(list);
     const out = [];
     for (const row2 of list.children) {
       if (!row2.textContent.trim()) continue;
-      const role = [...users2].some((b) => row2.contains(b)) ? "user" : "assistant";
+      const role = users2.some((b) => row2.contains(b)) ? "user" : "assistant";
       out.push({ el: row2, role, text: summarize(row2, role) });
     }
     return out;
@@ -2735,8 +2743,9 @@ ${PAD}` : "";
   }
   function linkAt(doc, x, y) {
     const pos = doc.caretPositionFromPoint?.(x, y);
-    const node2 = pos ? pos.offsetNode : doc.caretRangeFromPoint?.(x, y)?.startContainer;
-    const offset = pos ? pos.offset : doc.caretRangeFromPoint?.(x, y)?.startOffset;
+    const cr = pos ? null : doc.caretRangeFromPoint?.(x, y);
+    const node2 = pos ? pos.offsetNode : cr?.startContainer;
+    const offset = pos ? pos.offset : cr?.startOffset;
     if (!node2 || node2.nodeType !== 3) return null;
     return links.find(({ range }) => range.startContainer === node2 && offset >= range.startOffset && offset <= range.endOffset && (() => {
       const r = range.getBoundingClientRect();
@@ -2757,9 +2766,14 @@ ${PAD}` : "";
     paint(doc);
   }
   var lastCursor = null;
-  function onMove(event) {
-    const host = links.length ? event.target.closest?.('[data-testid="GrokDrawer"], html[data-askx-grok-page] main') : null;
-    const over = Boolean(host && linkAt(event.target.ownerDocument, event.clientX, event.clientY));
+  var movePoint = null;
+  var scheduleMove = null;
+  function applyHover() {
+    const pt = movePoint;
+    movePoint = null;
+    if (!pt) return;
+    const host = links.length ? pt.target?.closest?.('[data-testid="GrokDrawer"], html[data-askx-grok-page] main') : null;
+    const over = Boolean(host && linkAt(pt.target.ownerDocument, pt.x, pt.y));
     if (over && host) {
       host.style.cursor = "pointer";
       lastCursor = host;
@@ -2767,6 +2781,17 @@ ${PAD}` : "";
       lastCursor.style.removeProperty("cursor");
       lastCursor = null;
     }
+  }
+  function onMove(event) {
+    if (!links.length) {
+      if (lastCursor) {
+        lastCursor.style.removeProperty("cursor");
+        lastCursor = null;
+      }
+      return;
+    }
+    movePoint = { target: event.target, x: event.clientX, y: event.clientY };
+    scheduleMove?.();
   }
   var stop2 = null;
   var betterLinks_default = definePlugin({
@@ -2780,6 +2805,7 @@ ${PAD}` : "";
     start() {
       const doc = app.doc;
       addStyle(doc, STYLE_ID2, `::highlight(${HIGHLIGHT}){color:rgb(29,155,240);text-decoration:underline;text-underline-offset:2px}::highlight(${VISITED}){color:rgb(149,117,205);text-decoration:underline;text-underline-offset:2px}`);
+      scheduleMove = frameThrottle(doc.defaultView, applyHover);
       stop2 = watchGrok(doc, paint);
       doc.addEventListener("click", onClick2, true);
       doc.addEventListener("mousemove", onMove, { passive: true });
@@ -2788,6 +2814,9 @@ ${PAD}` : "";
       const doc = app.doc;
       stop2?.();
       stop2 = null;
+      scheduleMove?.cancel();
+      scheduleMove = null;
+      movePoint = null;
       doc.removeEventListener("click", onClick2, true);
       doc.removeEventListener("mousemove", onMove);
       doc.defaultView.CSS?.highlights?.delete(HIGHLIGHT);
@@ -3041,7 +3070,7 @@ ${PAD}` : "";
   var offGrok = null;
   var headObserver = null;
   var onInput2 = (event) => {
-    if (event.target?.closest?.('[data-testid="GrokDrawer"], main')) apply();
+    if (rootOf(event.target, app.doc)) apply();
   };
   var EMOJI = { rotate: "🔄", done: "✔️", ready: "👍", error: "🚫" };
   var MARK = ':is([data-testid="GrokDrawerHeader"] > button:only-child > svg, button[data-testid="GrokDrawerHeader"] > svg)';
@@ -3078,7 +3107,6 @@ ${PAD}` : "";
         if (doc.getElementById(ICON_ID)) paintFavicon(doc);
       });
       if (doc.head) headObserver.observe(doc.head, { childList: true });
-      apply(doc);
     },
     onSettingsChange: () => paint2(app.doc),
     stop() {
@@ -4054,12 +4082,14 @@ ${PAD}` : "";
   function refreshFromMutations(records, doc = app.doc) {
     const blocks = /* @__PURE__ */ new Set();
     const scopes = /* @__PURE__ */ new Set();
+    const layers2 = doc.getElementById("layers");
     const consider = (node2) => {
       const el2 = node2?.nodeType === 1 ? node2 : node2?.parentElement;
       if (!el2 || isView(el2)) return;
       const root = rootOf(el2, doc);
       if (!root) {
-        if (node2.nodeType === 1 && (node2.matches?.(DRAWER) || node2.querySelector?.(DRAWER))) {
+        if (layers2 && el2 !== doc.body && el2 !== doc.documentElement && !layers2.contains(el2) && !el2.contains(layers2)) return;
+        if (node2.nodeType === 1 && (node2.matches?.(DRAWER) || node2.childElementCount > 0 && node2.querySelector?.(DRAWER))) {
           for (const r of roots(doc)) for (const b of r.querySelectorAll("div[dir]")) blocks.add(b);
         }
         return;
@@ -4090,6 +4120,7 @@ ${PAD}` : "";
   }
   function watcher(doc) {
     const mo = new doc.defaultView.MutationObserver((records) => {
+      if (!touchesGrok(records, doc)) return;
       mo.disconnect();
       try {
         refreshFromMutations(records, doc);
@@ -4301,8 +4332,7 @@ ${PAD}` : "";
   var overDrawer = false;
   var last = { root: null, idx: -1, at: 0 };
   function onPointer(event) {
-    const drawer = getDrawer(app.doc);
-    overDrawer = Boolean(drawer && event.target instanceof app.doc.defaultView.Node && drawer.contains(event.target));
+    overDrawer = Boolean(event.target?.closest?.(DRAWER));
   }
   function targetRoot(doc = app.doc) {
     const roots3 = grokRoots(doc);
@@ -4359,7 +4389,7 @@ ${PAD}` : "";
   function startMessageKeys(onlyUser = () => false) {
     onlyUserFn = onlyUser;
     app.doc.addEventListener("keydown", onKeyDown3, true);
-    app.doc.addEventListener("pointerover", onPointer, true);
+    app.doc.addEventListener("pointerover", onPointer, { capture: true, passive: true });
   }
   function stopMessageKeys() {
     app.doc.removeEventListener("keydown", onKeyDown3, true);
@@ -4393,6 +4423,7 @@ ${PAD}` : "";
   var schedule3 = null;
   var reposition = null;
   var stopTheme = null;
+  var settle2 = 0;
   var theme = "dark";
   function navMessages(root) {
     const all = getMessages(root);
@@ -4556,7 +4587,7 @@ ${PAD}` : "";
 @media (prefers-reduced-motion: reduce) { .${RAIL}-menu, .${RAIL}-tick::after { transition: none; } }
 `;
   function onScroll() {
-    reposition?.();
+    if (rails.size) reposition?.();
   }
   var messageNavigator_default = definePlugin({
     name: "MessageNavigator",
@@ -4580,7 +4611,6 @@ ${PAD}` : "";
       });
       schedule3 = timeThrottle(view, () => refresh(doc), 150);
       reposition = frameThrottle(view, placeAll);
-      let settle2 = 0;
       observer4 = new view.MutationObserver((records) => {
         if (records.every((r) => r.target.closest?.(`.${RAIL}`))) return;
         if (touchesGrok(records, doc)) schedule3();
@@ -4590,9 +4620,9 @@ ${PAD}` : "";
           settle2 = view.setTimeout(placeAll, 400);
         }
       });
-      observer4.observe(doc.body, { childList: true, subtree: true, characterData: true });
-      view.addEventListener("scroll", onScroll, true);
-      view.addEventListener("resize", onScroll);
+      observer4.observe(doc.body, { childList: true, subtree: true });
+      view.addEventListener("scroll", onScroll, { capture: true, passive: true });
+      view.addEventListener("resize", onScroll, { passive: true });
       refresh(doc);
       startMessageKeys(() => !settings13.store.showAssistant);
     },
@@ -4604,6 +4634,8 @@ ${PAD}` : "";
       const view = app.doc.defaultView;
       observer4?.disconnect();
       observer4 = null;
+      view.clearTimeout(settle2);
+      settle2 = 0;
       view.removeEventListener("scroll", onScroll, true);
       view.removeEventListener("resize", onScroll);
       schedule3?.cancel();
@@ -6002,7 +6034,7 @@ ${prompt}` : "{url}";
   });
 
   // src/meta-info.js
-  var META = { name: "Ask X", version: "1.24.10", release: "20261215" };
+  var META = { name: "Ask X", version: "1.24.11", release: "20261215" };
 
   // src/ui/settingsModal.js
   var CATEGORIES = [

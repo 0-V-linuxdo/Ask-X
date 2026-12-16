@@ -6,7 +6,7 @@
 
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
-import { grokRoots, messageList } from '../grok.js';
+import { frameThrottle, grokRoots, messageList } from '../grok.js';
 import { addStyle, watchGrok } from '../grokScope.js';
 import { ICONS } from '../icons.js';
 
@@ -98,8 +98,9 @@ function paint(doc) {
 
 function linkAt(doc, x, y) {
   const pos = doc.caretPositionFromPoint?.(x, y);
-  const node = pos ? pos.offsetNode : doc.caretRangeFromPoint?.(x, y)?.startContainer;
-  const offset = pos ? pos.offset : doc.caretRangeFromPoint?.(x, y)?.startOffset;
+  const cr = pos ? null : doc.caretRangeFromPoint?.(x, y);
+  const node = pos ? pos.offsetNode : cr?.startContainer;
+  const offset = pos ? pos.offset : cr?.startOffset;
   if (!node || node.nodeType !== 3) return null;
   return links.find(({ range }) => range.startContainer === node && offset >= range.startOffset && offset <= range.endOffset
     && (() => { const r = range.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; })()) || null;
@@ -121,11 +122,24 @@ function onClick(event) {
 }
 
 let lastCursor = null;
-function onMove(event) {
-  const host = links.length ? event.target.closest?.('[data-testid="GrokDrawer"], html[data-askx-grok-page] main') : null;
-  const over = Boolean(host && linkAt(event.target.ownerDocument, event.clientX, event.clientY));
+let movePoint = null;
+let scheduleMove = null;
+function applyHover() {
+  const pt = movePoint;
+  movePoint = null;
+  if (!pt) return;
+  const host = links.length ? pt.target?.closest?.('[data-testid="GrokDrawer"], html[data-askx-grok-page] main') : null;
+  const over = Boolean(host && linkAt(pt.target.ownerDocument, pt.x, pt.y));
   if (over && host) { host.style.cursor = 'pointer'; lastCursor = host; }
   else if (lastCursor) { lastCursor.style.removeProperty('cursor'); lastCursor = null; }
+}
+function onMove(event) {
+  if (!links.length) {
+    if (lastCursor) { lastCursor.style.removeProperty('cursor'); lastCursor = null; }
+    return;
+  }
+  movePoint = { target: event.target, x: event.clientX, y: event.clientY };
+  scheduleMove?.();
 }
 
 let stop = null;
@@ -142,6 +156,7 @@ export default definePlugin({
     const doc = app.doc;
     addStyle(doc, STYLE_ID, `::highlight(${HIGHLIGHT}){color:rgb(29,155,240);text-decoration:underline;text-underline-offset:2px}`
       + `::highlight(${VISITED}){color:rgb(149,117,205);text-decoration:underline;text-underline-offset:2px}`);
+    scheduleMove = frameThrottle(doc.defaultView, applyHover);
     stop = watchGrok(doc, paint);
     doc.addEventListener('click', onClick, true);
     doc.addEventListener('mousemove', onMove, { passive: true });
@@ -150,6 +165,9 @@ export default definePlugin({
     const doc = app.doc;
     stop?.();
     stop = null;
+    scheduleMove?.cancel();
+    scheduleMove = null;
+    movePoint = null;
     doc.removeEventListener('click', onClick, true);
     doc.removeEventListener('mousemove', onMove);
     doc.defaultView.CSS?.highlights?.delete(HIGHLIGHT);

@@ -69,13 +69,23 @@ export function isUserMessage(textBlock) {
 
 // Ask X's decorated copies of your messages (userMessages.js) are skipped:
 // the original block, hidden next to its copy, still counts.
+const isUserBlock = (b) => Boolean(b.textContent.trim()) && !b.closest('textarea, [contenteditable="true"], .askx-um') && isUserMessage(b);
+
+function firstUserBlock(root) {
+  if (!root) return null;
+  for (const b of root.querySelectorAll('div[dir]')) {
+    if (isUserBlock(b)) return b;
+  }
+  return null;
+}
+
 function userBlocks(root) {
-  return [...root.querySelectorAll('div[dir]')].filter((b) => b.textContent.trim() && !b.closest('textarea, [contenteditable="true"], .askx-um') && isUserMessage(b));
+  return [...root.querySelectorAll('div[dir]')].filter(isUserBlock);
 }
 
 // The element whose children are the conversation rows.
 export function messageList(root) {
-  const first = root && userBlocks(root)[0];
+  const first = firstUserBlock(root);
   if (!first) return null;
   let row = first;
   while (row.parentElement && row.parentElement !== root && row.parentElement.children.length < 3) row = row.parentElement;
@@ -85,7 +95,7 @@ export function messageList(root) {
 const NOISE = /^(thoughts?|thinking|思考|想法|已思考.*|thought for .*)$/i;
 
 export function summarize(row, role, max = 60) {
-  const scope = role === 'user' ? (userBlocks(row)[0] || row) : row;
+  const scope = role === 'user' ? (firstUserBlock(row) || row) : row;
   const lines = (scope.innerText ?? scope.textContent ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
   const text = lines.filter((l) => !NOISE.test(l)).join(' ').replace(/\s+/g, ' ').trim();
   return text.length > max ? `${text.slice(0, max)}…` : text;
@@ -95,11 +105,11 @@ export function summarize(row, role, max = 60) {
 export function getMessages(root) {
   const list = messageList(root);
   if (!list) return [];
-  const users = new Set(userBlocks(list));
+  const users = userBlocks(list);
   const out = [];
   for (const row of list.children) {
     if (!row.textContent.trim()) continue;
-    const role = [...users].some((b) => row.contains(b)) ? 'user' : 'assistant';
+    const role = users.some((b) => row.contains(b)) ? 'user' : 'assistant';
     out.push({ el: row, role, text: summarize(row, role) });
   }
   return out;

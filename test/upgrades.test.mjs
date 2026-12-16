@@ -503,3 +503,17 @@ test('observeLayers narrows from body to #layers once #layers mounts late', asyn
     obs.disconnect();
   }
 });
+
+test('refreshFromMutations skips timeline subtrees outside #layers without scanning for GrokDrawer', async () => {
+  const { refreshFromMutations } = await import('../src/userMessages.js');
+  const dom = new JSDOM('<!doctype html><body><main><div id="feed"></div></main><div id="layers"></div></body>', { url: 'https://x.com/home' });
+  windows.push(dom.window);
+  const doc = dom.window.document;
+  const tweet = doc.createElement('article');
+  tweet.innerHTML = '<div dir="auto"><span>post text</span></div>';
+  doc.getElementById('feed').appendChild(tweet);
+  let scanned = 0;
+  tweet.querySelector = () => { scanned += 1; return null; };
+  assert.equal(refreshFromMutations([{ type: 'childList', target: doc.getElementById('feed'), addedNodes: [tweet], removedNodes: [] }], doc), 0);
+  assert.equal(scanned, 0, 'must not scan timeline tweet subtrees for GrokDrawer');
+});

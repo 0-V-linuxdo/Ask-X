@@ -8,7 +8,7 @@
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
 import { DRAWER, getComposer, readValue } from '../drawer.js';
-import { getMessages, grokRoots, isDrawerOpen } from '../grok.js';
+import { getMessages, grokRoots, isDrawerOpen, rootOf } from '../grok.js';
 import { addStyle, watchGrok } from '../grokScope.js';
 import { ICONS } from '../icons.js';
 import { watchStreams } from '../streamWatch.js';
@@ -176,7 +176,7 @@ export function chatState() {
 let offStreams = null;
 let offGrok = null;
 let headObserver = null;
-const onInput = (event) => { if (event.target?.closest?.('[data-testid="GrokDrawer"], main')) apply(); };
+const onInput = (event) => { if (rootOf(event.target, app.doc)) apply(); };
 
 // The collapsed drawer (the Grok button) in each of Void++'s styles. Only
 // CSS on X's elements plus pseudo-elements; nothing is inserted into X's DOM.
@@ -222,7 +222,6 @@ export default definePlugin({
     // X swaps its own icon link (unread counts); stay last when it does.
     headObserver = new doc.defaultView.MutationObserver(() => { if (doc.getElementById(ICON_ID)) paintFavicon(doc); });
     if (doc.head) headObserver.observe(doc.head, { childList: true });
-    apply(doc);
   },
   onSettingsChange: () => paint(app.doc),
   stop() {

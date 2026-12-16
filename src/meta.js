@@ -10,7 +10,7 @@ export const METADATA = `// ==UserScript==
 // @name         ${NAME}
 // @namespace    0_V userscripts/Ask X
 // @version      ${VERSION}
-// @update-log   [${RELEASE}] v${VERSION} - Cut timeline & streaming jank: skip non-#layers timeline subtrees in touchesGrok, consolidate 4 duplicate document.body observers onto watchGrok, auto-retarget #layers observers when #layers mounts late, batch postTypography style reads/writes with non-loose caching, short-circuit hideFollowUps action-bar scans, and raise model menu wait to 1s.
+// @update-log   [${RELEASE}] v${VERSION} - Deep perf & listener audit: guard userMessages observer with touchesGrok so timeline churn never disconnects/re-observes body, stop messageList on first user block, remove characterData observer & non-passive scroll from MessageNavigator (plus clear settle timer on stop), rAF-throttle BetterLinks hover hit-testing, avoid document.querySelector on every pointerover in messageKeys, and scope GrokState input handling to Grok surfaces only.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
