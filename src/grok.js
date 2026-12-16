@@ -202,10 +202,14 @@ export function timeThrottle(view, fn, ms = 150) {
 // constant churn of X's timeline cheaply.
 export function touchesGrok(records, doc) {
   const page = onGrokPage(doc);
+  const layers = doc.getElementById('layers');
   for (const record of records) {
     const target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
     if (!target) continue;
     if (target.closest(DRAWER) || (page && target.closest('main'))) return true;
+    // When X's #layers portal exists, GrokDrawer only mounts/unmounts inside it
+    // (or directly under body/documentElement). Skip timeline/sidebar churn.
+    if (layers && target !== doc.body && target !== doc.documentElement && !layers.contains(target) && !target.contains(layers)) continue;
     for (const node of record.addedNodes) {
       if (node.nodeType === 1 && (node.matches(DRAWER) || (node.childElementCount > 0 && node.querySelector(DRAWER)))) return true;
     }
@@ -214,4 +218,23 @@ export function touchesGrok(records, doc) {
     }
   }
   return false;
+}
+
+// Observes X's #layers portal. If #layers has not mounted yet at start(),
+// watches document.body until #layers appears and then narrows the observer
+// to #layers so timeline mutations are never scanned.
+export function observeLayers(doc, onRecords, options = { childList: true, subtree: true }) {
+  let target = doc.getElementById('layers') || doc.body;
+  if (!target) return { disconnect() {} };
+  const observer = new doc.defaultView.MutationObserver((records) => {
+    const layers = doc.getElementById('layers');
+    if (layers && target !== layers) {
+      target = layers;
+      observer.disconnect();
+      observer.observe(layers, options);
+    }
+    onRecords(records);
+  });
+  observer.observe(target, options);
+  return observer;
 }

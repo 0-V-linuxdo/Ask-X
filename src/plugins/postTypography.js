@@ -83,25 +83,47 @@ export function markAll(doc = app.doc) {
   return count;
 }
 
+let checkedNonLoose = new WeakMap();
+
+const styleKey = (el) => `${el.className || ''}|${el.getAttribute('style') || ''}`;
+
 function markList(doc, list) {
   if (!list) return 0;
   if (!list.hasAttribute(MSGS)) list.setAttribute(MSGS, '');
   const view = doc.defaultView;
+  const looseCache = new Map();
+  const toMark = new Set();
+  const isLoose = (e) => {
+    let v = looseCache.get(e);
+    if (v === undefined) {
+      const s = view.getComputedStyle(e);
+      v = isLooseBody(parseFloat(s.fontSize), parseFloat(s.lineHeight));
+      looseCache.set(e, v);
+    }
+    return v;
+  };
   let count = 0;
   for (const el of list.querySelectorAll('span, div, p, li')) {
     if (el.hasAttribute(MARK)) { count += 1; continue; }
+    const key = styleKey(el);
+    if (checkedNonLoose.get(el) === key) continue;
     if (!hasOwnText(el) || el.closest('pre, code, h1, h2, h3, h4, h5, h6')) continue;
     // Mark the outermost loose block around this text, so its margins and
     // line boxes shrink with it. Inner text that sets the loose size itself
     // stays loose after its block is marked, and gets marked on its own.
     let target = null;
     for (let e = el; e && e !== list; e = e.parentElement) {
-      const s = view.getComputedStyle(e);
-      if (!isLooseBody(parseFloat(s.fontSize), parseFloat(s.lineHeight))) break;
+      if (!isLoose(e)) break;
       target = e;
     }
-    if (target && !target.hasAttribute(MARK)) { target.setAttribute(MARK, ''); count += 1; }
+    if (target) {
+      if (!target.hasAttribute(MARK) && !toMark.has(target)) { toMark.add(target); count += 1; }
+    } else {
+      checkedNonLoose.set(el, key);
+    }
   }
+  // Batch attribute writes after all getComputedStyle reads to avoid layout thrashing.
+  for (const target of toMark) target.setAttribute(MARK, '');
   return count;
 }
 
@@ -122,6 +144,7 @@ export default definePlugin({
   },
   onSettingsChange() {
     const doc = app.doc;
+    checkedNonLoose = new WeakMap();
     addStyle(doc, STYLE_ID, css());
     // Marks left on the page do nothing once the CSS is drawer-only.
     if (!settings.store.fullPage) {
@@ -134,6 +157,7 @@ export default definePlugin({
     const doc = app.doc;
     stop?.();
     stop = null;
+    checkedNonLoose = new WeakMap();
     doc.getElementById(STYLE_ID)?.remove();
     for (const el of doc.querySelectorAll(`[${MARK}]`)) el.removeAttribute(MARK);
     for (const el of doc.querySelectorAll(`[${MSGS}]`)) el.removeAttribute(MSGS);

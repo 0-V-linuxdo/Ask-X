@@ -10,7 +10,8 @@
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
 import { findButton, getComposer } from '../drawer.js';
-import { getMessages, grokRoots, timeThrottle, touchesGrok } from '../grok.js';
+import { getMessages, grokRoots } from '../grok.js';
+import { addStyle, watchGrok } from '../grokScope.js';
 import { ICONS } from '../icons.js';
 import { xLabels } from '../x-strings.js';
 
@@ -78,10 +79,11 @@ export function parsePhrases(raw) {
   return String(raw ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
 }
 
-let observer = null;
+let stopWatch = null;
+let phObserver = null;
+let phTarget = null;
 let timer = 0;
 let index = -1;
-let schedule = null;
 let shownOnce = false;
 const seen = new WeakSet();
 
@@ -242,6 +244,7 @@ export function paint(doc = app.doc) {
       if (settings.store.placeholder && text) {
         if (!composer.hasAttribute(PH_MARK)) composer.setAttribute(PH_MARK, composer.getAttribute('placeholder') || '');
         if (composer.getAttribute('placeholder') !== current()) composer.setAttribute('placeholder', current());
+        watchPlaceholder(doc, composer);
       } else if (composer.hasAttribute(PH_MARK)) {
         composer.setAttribute('placeholder', composer.getAttribute(PH_MARK));
         composer.removeAttribute(PH_MARK);
@@ -269,6 +272,13 @@ export function paint(doc = app.doc) {
   return painted;
 }
 
+function watchPlaceholder(doc, composer) {
+  if (!phObserver || phTarget === composer) return;
+  phObserver.disconnect();
+  phTarget = composer;
+  if (composer) phObserver.observe(composer, { attributes: true, attributeFilter: ['placeholder'] });
+}
+
 function restartTimer() {
   const view = app.doc.defaultView;
   view.clearInterval(timer);
@@ -285,30 +295,30 @@ export default definePlugin({
   settings,
   start() {
     const doc = app.doc;
-    if (!doc.getElementById(STYLE_ID)) {
-      const style = doc.createElement('style');
-      style.id = STYLE_ID;
-      style.textContent = css();
-      (doc.head || doc.documentElement).appendChild(style);
-    }
+    addStyle(doc, STYLE_ID, css());
     index = settings.store.order === 'random' ? nextIndex(-1, phrases().length, 'random') : 0;
     shownOnce = false;
-    schedule = timeThrottle(doc.defaultView, () => paint(doc), 100);
-    paint(doc);
-    observer = new doc.defaultView.MutationObserver((records) => { if (touchesGrok(records, doc)) schedule(); });
-    observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['placeholder'] });
+    phTarget = null;
+    phObserver = new doc.defaultView.MutationObserver(() => {
+      if (settings.store.placeholder) paint(doc);
+    });
+    stopWatch = watchGrok(doc, paint);
     doc.addEventListener('click', onClick, true);
     restartTimer();
   },
   onSettingsChange() {
+    phObserver?.disconnect();
+    phTarget = null;
     clearMarks(app.doc);
     restartTimer();
     paint(app.doc);
   },
   stop() {
-    observer?.disconnect();
-    observer = null;
-    schedule?.cancel();
+    stopWatch?.();
+    stopWatch = null;
+    phObserver?.disconnect();
+    phObserver = null;
+    phTarget = null;
     app.doc.defaultView.clearInterval(timer);
     app.doc.removeEventListener('click', onClick, true);
     clearMarks(app.doc);

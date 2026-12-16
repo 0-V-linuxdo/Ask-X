@@ -5,6 +5,7 @@
 
 import { definePlugin } from '../api/plugins.js';
 import { app } from '../app.js';
+import { observeLayers } from '../grok.js';
 import { ICONS } from '../icons.js';
 
 const MARK = 'data-askx-hidden-grokcom';
@@ -46,7 +47,7 @@ export default definePlugin({
     }
     hideIn(doc);
     // Menus open in X's #layers portal; only look when one is added.
-    observer = new doc.defaultView.MutationObserver((records) => {
+    observer = observeLayers(doc, (records) => {
       for (const record of records) {
         for (const node of record.addedNodes) {
           if (node.nodeType !== 1) continue;
@@ -56,7 +57,6 @@ export default definePlugin({
         }
       }
     });
-    observer.observe(doc.getElementById('layers') || doc.body, { childList: true, subtree: true });
   },
   stop() {
     observer?.disconnect();

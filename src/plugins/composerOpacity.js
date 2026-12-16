@@ -4,7 +4,8 @@
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
 import { getComposer } from '../drawer.js';
-import { grokRoots, timeThrottle, touchesGrok } from '../grok.js';
+import { grokRoots } from '../grok.js';
+import { watchGrok } from '../grokScope.js';
 import { ICONS } from '../icons.js';
 
 const MARK = 'data-askx-composer';
@@ -49,8 +50,7 @@ export function rgbOf(color) {
   return m ? `${Math.round(m[1])}, ${Math.round(m[2])}, ${Math.round(m[3])}` : null;
 }
 
-let observer = null;
-let schedule = null;
+let stopWatch = null;
 
 export function apply(doc = app.doc) {
   const { opacity, blur } = settings.store;
@@ -90,16 +90,12 @@ export default definePlugin({
       style.id = STYLE_ID;
       (doc.head || doc.documentElement).appendChild(style);
     }
-    schedule = timeThrottle(doc.defaultView, () => apply(doc), 200);
-    apply(doc);
-    observer = new doc.defaultView.MutationObserver((records) => { if (touchesGrok(records, doc)) schedule(); });
-    observer.observe(doc.body, { childList: true, subtree: true });
+    stopWatch = watchGrok(doc, apply);
   },
   onSettingsChange: () => apply(),
   stop() {
-    observer?.disconnect();
-    observer = null;
-    schedule?.cancel();
+    stopWatch?.();
+    stopWatch = null;
     for (const box of app.doc.querySelectorAll(`[${MARK}]`)) {
       box.removeAttribute(MARK);
       box.style.removeProperty('--askx-composer-rgb');

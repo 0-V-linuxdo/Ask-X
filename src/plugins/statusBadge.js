@@ -6,7 +6,8 @@
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
 import { getDrawer } from '../drawer.js';
-import { getMessages, isDrawerOpen, timeThrottle, touchesGrok } from '../grok.js';
+import { getMessages, isDrawerOpen } from '../grok.js';
+import { addStyle, watchGrok } from '../grokScope.js';
 import { ICONS } from '../icons.js';
 import { cancelAll, isStreaming, watchStreams } from '../streamWatch.js';
 import { tintsButton } from './grokState.js';
@@ -41,8 +42,7 @@ let startedAt = 0;
 // How long a sent message may take to show up in the chat.
 const SHOW_UP_MS = 8000;
 let off = null;
-let observer = null;
-let schedule = null;
+let stopWatch = null;
 
 export function badgeState() {
   return state;
@@ -107,26 +107,17 @@ export default definePlugin({
   settings,
   start() {
     const doc = app.doc;
-    if (!doc.getElementById(STYLE_ID)) {
-      const style = doc.createElement('style');
-      style.id = STYLE_ID;
-      style.textContent = CSS;
-      (doc.head || doc.documentElement).appendChild(style);
-    }
+    addStyle(doc, STYLE_ID, CSS);
     state = isStreaming() ? 'streaming' : 'idle';
-    schedule = timeThrottle(doc.defaultView, () => paint(doc), 100);
     off = watchStreams(doc, (detail) => onStream(detail, doc));
-    observer = new doc.defaultView.MutationObserver((records) => { if (touchesGrok(records, doc)) schedule(); });
-    observer.observe(doc.body, { childList: true, subtree: true });
-    paint(doc);
+    stopWatch = watchGrok(doc, paint);
   },
   onSettingsChange: () => paint(),
   stop() {
     off?.();
     off = null;
-    observer?.disconnect();
-    observer = null;
-    schedule?.cancel();
+    stopWatch?.();
+    stopWatch = null;
     for (const badge of app.doc.querySelectorAll(`.${BADGE}`)) badge.remove();
     app.doc.getElementById(STYLE_ID)?.remove();
   }

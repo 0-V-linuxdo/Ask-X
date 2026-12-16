@@ -10,6 +10,7 @@
 
 import { definePlugin } from '../api/plugins.js';
 import { app } from '../app.js';
+import { observeLayers } from '../grok.js';
 import { ICONS } from '../icons.js';
 
 const HERO = 'img[src*="/jf/grok/entry_hero"]';
@@ -148,7 +149,7 @@ export default definePlugin({
     const view = doc.defaultView;
     dismissIn(doc);
     // The prompt opens in X's #layers portal; the image may arrive after the dialog.
-    observer = new view.MutationObserver((records) => {
+    observer = observeLayers(doc, (records) => {
       if (isGrokEntryRoute(view.location)) {
         dismissIn(doc);
         return;
@@ -160,7 +161,6 @@ export default definePlugin({
         }
       }
     });
-    observer.observe(doc.getElementById('layers') || doc.body, { childList: true, subtree: true });
     onPopState = () => {
       if (isGrokEntryRoute(view.location)) dismissIn(doc);
     };

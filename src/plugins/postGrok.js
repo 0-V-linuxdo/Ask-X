@@ -10,6 +10,7 @@
 
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
+import { observeLayers } from '../grok.js';
 import { addStyle } from '../grokScope.js';
 import { ICONS } from '../icons.js';
 import { findPostSource, quotedPostOf } from '../source.js';
@@ -133,8 +134,7 @@ function relabel(label) {
 }
 
 function watchTips(doc) {
-  const host = doc.getElementById('layers') || doc.body;
-  tips = new doc.defaultView.MutationObserver((records) => {
+  tips = observeLayers(doc, (records) => {
     if (!hovered) return;
     for (const record of records) {
       for (const node of record.addedNodes) {
@@ -144,7 +144,6 @@ function watchTips(doc) {
       }
     }
   });
-  tips.observe(host, { childList: true, subtree: true });
 }
 
 const PRESS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'touchstart', 'touchend'];

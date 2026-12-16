@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Ask X
 // @namespace    0_V userscripts/Ask X
-// @version      1.24.9
-// @update-log   [20261215] v1.24.9 - Fix Grok drawer slow-open & timeout errors: open the drawer before scanning webpack labels, raise cold-open timeout to 6s, skip Ask X's header settings button when expanding, and follow live GrokDrawer remounts during New Chat / Private / Send.
+// @version      1.24.10
+// @update-log   [20261215] v1.24.10 - Cut timeline & streaming jank: skip non-#layers timeline subtrees in touchesGrok, consolidate 4 duplicate document.body observers onto watchGrok, auto-retarget #layers observers when #layers mounts late, batch postTypography style reads/writes with non-loose caching, short-circuit hideFollowUps action-bar scans, and raise model menu wait to 1s.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
@@ -757,14 +757,14 @@ ${PAD}` : "";
       pending2 = 0;
       fn();
     };
-    const schedule7 = () => {
+    const schedule4 = () => {
       if (!pending2) pending2 = (view.requestAnimationFrame || ((f) => view.setTimeout(f, 16)))(run);
     };
-    schedule7.cancel = () => {
+    schedule4.cancel = () => {
       if (pending2) (view.cancelAnimationFrame || view.clearTimeout)(pending2);
       pending2 = 0;
     };
-    return schedule7;
+    return schedule4;
   }
   function timeThrottle(view, fn, ms = 150) {
     let timer3 = 0;
@@ -774,22 +774,24 @@ ${PAD}` : "";
       last2 = Date.now();
       fn();
     };
-    const schedule7 = () => {
+    const schedule4 = () => {
       if (timer3) return;
       timer3 = view.setTimeout(run, Math.max(0, last2 + ms - Date.now()));
     };
-    schedule7.cancel = () => {
+    schedule4.cancel = () => {
       if (timer3) view.clearTimeout(timer3);
       timer3 = 0;
     };
-    return schedule7;
+    return schedule4;
   }
   function touchesGrok(records, doc) {
     const page = onGrokPage(doc);
+    const layers2 = doc.getElementById("layers");
     for (const record of records) {
       const target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
       if (!target) continue;
       if (target.closest(DRAWER) || page && target.closest("main")) return true;
+      if (layers2 && target !== doc.body && target !== doc.documentElement && !layers2.contains(target) && !target.contains(layers2)) continue;
       for (const node2 of record.addedNodes) {
         if (node2.nodeType === 1 && (node2.matches(DRAWER) || node2.childElementCount > 0 && node2.querySelector(DRAWER))) return true;
       }
@@ -798,6 +800,22 @@ ${PAD}` : "";
       }
     }
     return false;
+  }
+  function observeLayers(doc, onRecords, options = { childList: true, subtree: true }) {
+    let target = doc.getElementById("layers") || doc.body;
+    if (!target) return { disconnect() {
+    } };
+    const observer7 = new doc.defaultView.MutationObserver((records) => {
+      const layers2 = doc.getElementById("layers");
+      if (layers2 && target !== layers2) {
+        target = layers2;
+        observer7.disconnect();
+        observer7.observe(layers2, options);
+      }
+      onRecords(records);
+    });
+    observer7.observe(target, options);
+    return observer7;
   }
 
   // src/icons.js
@@ -1070,13 +1088,13 @@ ${PAD}` : "";
     const run = () => apply4(pageTheme(doc));
     run();
     const view = doc.defaultView;
-    const observer11 = typeof view?.MutationObserver === "function" ? new view.MutationObserver(run) : null;
-    observer11?.observe(doc.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "class"] });
-    if (doc.body) observer11?.observe(doc.body, { attributes: true, attributeFilter: ["style", "class"] });
+    const observer7 = typeof view?.MutationObserver === "function" ? new view.MutationObserver(run) : null;
+    observer7?.observe(doc.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "class"] });
+    if (doc.body) observer7?.observe(doc.body, { attributes: true, attributeFilter: ["style", "class"] });
     const media = view?.matchMedia?.("(prefers-color-scheme: dark)");
     media?.addEventListener?.("change", run);
     return () => {
-      observer11?.disconnect();
+      observer7?.disconnect();
       media?.removeEventListener?.("change", run);
     };
   }
@@ -1305,7 +1323,7 @@ ${PAD}` : "";
     }
     let dragging = false;
     const KEY_PAUSE_MS = 350;
-    function schedule7(event) {
+    function schedule4(event) {
       if (event?.target?.closest?.(`.${ROOT_CLASS}, .askx-prompt-menu`)) return;
       win.clearTimeout(timer3);
       if (event?.type === "keyup") lastPoint = null;
@@ -1346,7 +1364,7 @@ ${PAD}` : "";
       const y = event.clientY;
       const nearRect = Number.isFinite(x) && Number.isFinite(y) && x >= r.left - 48 && x <= r.right + 48 && y >= r.top - 48 && y <= r.bottom + 48;
       lastPoint = nearRect ? { x, y } : null;
-      schedule7(event);
+      schedule4(event);
     }
     bar2.addEventListener("mousedown", (event) => {
       event.preventDefault();
@@ -1400,8 +1418,8 @@ ${PAD}` : "";
     build2();
     doc.addEventListener("mousedown", onDown, true);
     doc.addEventListener("mouseup", onUp);
-    doc.addEventListener("keyup", schedule7);
-    doc.addEventListener("selectionchange", schedule7);
+    doc.addEventListener("keyup", schedule4);
+    doc.addEventListener("selectionchange", schedule4);
     win.addEventListener("scroll", hide, true);
     win.addEventListener("resize", hide);
     return {
@@ -1414,8 +1432,8 @@ ${PAD}` : "";
         stopTheme2();
         doc.removeEventListener("mousedown", onDown, true);
         doc.removeEventListener("mouseup", onUp);
-        doc.removeEventListener("keyup", schedule7);
-        doc.removeEventListener("selectionchange", schedule7);
+        doc.removeEventListener("keyup", schedule4);
+        doc.removeEventListener("selectionchange", schedule4);
         win.removeEventListener("scroll", hide, true);
         win.removeEventListener("resize", hide);
         bar2.remove();
@@ -3186,8 +3204,7 @@ ${PAD}` : "";
     const m = String(color).match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
     return m ? `${Math.round(m[1])}, ${Math.round(m[2])}, ${Math.round(m[3])}` : null;
   }
-  var observer2 = null;
-  var schedule2 = null;
+  var stopWatch2 = null;
   function apply2(doc = app.doc) {
     const { opacity, blur } = settings7.store;
     let count = 0;
@@ -3225,18 +3242,12 @@ ${PAD}` : "";
         style.id = STYLE_ID4;
         (doc.head || doc.documentElement).appendChild(style);
       }
-      schedule2 = timeThrottle(doc.defaultView, () => apply2(doc), 200);
-      apply2(doc);
-      observer2 = new doc.defaultView.MutationObserver((records) => {
-        if (touchesGrok(records, doc)) schedule2();
-      });
-      observer2.observe(doc.body, { childList: true, subtree: true });
+      stopWatch2 = watchGrok(doc, apply2);
     },
     onSettingsChange: () => apply2(),
     stop() {
-      observer2?.disconnect();
-      observer2 = null;
-      schedule2?.cancel();
+      stopWatch2?.();
+      stopWatch2 = null;
       for (const box of app.doc.querySelectorAll(`[${MARK2}]`)) {
         box.removeAttribute(MARK2);
         box.style.removeProperty("--askx-composer-rgb");
@@ -3306,10 +3317,11 @@ ${PAD}` : "";
   function parsePhrases(raw) {
     return String(raw ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
   }
-  var observer3 = null;
+  var stopWatch3 = null;
+  var phObserver = null;
+  var phTarget = null;
   var timer2 = 0;
   var index = -1;
-  var schedule3 = null;
   var shownOnce = false;
   var seen = /* @__PURE__ */ new WeakSet();
   function phrases() {
@@ -3441,6 +3453,7 @@ ${PAD}` : "";
         if (settings8.store.placeholder && text) {
           if (!composer.hasAttribute(PH_MARK)) composer.setAttribute(PH_MARK, composer.getAttribute("placeholder") || "");
           if (composer.getAttribute("placeholder") !== current()) composer.setAttribute("placeholder", current());
+          watchPlaceholder(doc, composer);
         } else if (composer.hasAttribute(PH_MARK)) {
           composer.setAttribute("placeholder", composer.getAttribute(PH_MARK));
           composer.removeAttribute(PH_MARK);
@@ -3465,6 +3478,12 @@ ${PAD}` : "";
     }
     return painted;
   }
+  function watchPlaceholder(doc, composer) {
+    if (!phObserver || phTarget === composer) return;
+    phObserver.disconnect();
+    phTarget = composer;
+    if (composer) phObserver.observe(composer, { attributes: true, attributeFilter: ["placeholder"] });
+  }
   function restartTimer() {
     const view = app.doc.defaultView;
     view.clearInterval(timer2);
@@ -3480,32 +3499,30 @@ ${PAD}` : "";
     settings: settings8,
     start() {
       const doc = app.doc;
-      if (!doc.getElementById(STYLE_ID5)) {
-        const style = doc.createElement("style");
-        style.id = STYLE_ID5;
-        style.textContent = css();
-        (doc.head || doc.documentElement).appendChild(style);
-      }
+      addStyle(doc, STYLE_ID5, css());
       index = settings8.store.order === "random" ? nextIndex(-1, phrases().length, "random") : 0;
       shownOnce = false;
-      schedule3 = timeThrottle(doc.defaultView, () => paint3(doc), 100);
-      paint3(doc);
-      observer3 = new doc.defaultView.MutationObserver((records) => {
-        if (touchesGrok(records, doc)) schedule3();
+      phTarget = null;
+      phObserver = new doc.defaultView.MutationObserver(() => {
+        if (settings8.store.placeholder) paint3(doc);
       });
-      observer3.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["placeholder"] });
+      stopWatch3 = watchGrok(doc, paint3);
       doc.addEventListener("click", onClick4, true);
       restartTimer();
     },
     onSettingsChange() {
+      phObserver?.disconnect();
+      phTarget = null;
       clearMarks(app.doc);
       restartTimer();
       paint3(app.doc);
     },
     stop() {
-      observer3?.disconnect();
-      observer3 = null;
-      schedule3?.cancel();
+      stopWatch3?.();
+      stopWatch3 = null;
+      phObserver?.disconnect();
+      phObserver = null;
+      phTarget = null;
       app.doc.defaultView.clearInterval(timer2);
       app.doc.removeEventListener("click", onClick4, true);
       clearMarks(app.doc);
@@ -3555,8 +3572,8 @@ ${PAD}` : "";
     for (const prop of ["--askx-drawer-h", "--askx-drawer-shift", "--askx-drawer-mr", "--askx-drawer-w"]) drawer.style.removeProperty(prop);
     layerOf(drawer)?.removeAttribute(LAYER);
   }
-  var observer4 = null;
-  var schedule4 = null;
+  var observer2 = null;
+  var schedule2 = null;
   var onResize = null;
   var settle = 0;
   var unwatch = null;
@@ -3622,27 +3639,27 @@ ${PAD}` : "";
         style.textContent = `[${MARK4}]{height:var(--askx-drawer-h)!important;max-height:none!important;top:var(--askx-drawer-shift,0px)!important;transition:none!important}[${MARK4}][style*="--askx-drawer-mr"]{margin-right:var(--askx-drawer-mr)!important}[${MARK4}][style*="--askx-drawer-w"]{width:var(--askx-drawer-w)!important;max-width:none!important}[${MARK4}]>div:first-child{height:100%!important;min-height:100%!important;max-height:none!important;transition:none!important}[${LAYER}]{z-index:1!important}`;
         (doc.head || doc.documentElement).appendChild(style);
       }
-      schedule4 = frameThrottle(view, () => apply3(doc));
+      schedule2 = frameThrottle(view, () => apply3(doc));
       apply3(doc);
-      observer4 = new view.MutationObserver((records) => {
+      observer2 = new view.MutationObserver((records) => {
         if (touchesGrok(records, doc)) {
           const d = getDrawer(doc);
           if (d && !d.hasAttribute(MARK4) && getComposer(d)) apply3(doc);
-          else schedule4();
+          else schedule2();
           watchSizes?.();
         }
       });
-      observer4.observe(doc.body, { childList: true, subtree: true });
+      observer2.observe(doc.body, { childList: true, subtree: true });
       onResize = () => {
         if (!isDrawerOpen(doc)) return;
-        schedule4();
+        schedule2();
         view.clearTimeout(settle);
         settle = view.setTimeout(() => {
           if (isDrawerOpen(doc)) apply3(doc);
         }, 400);
       };
       const onMoved = (event) => {
-        if (event.propertyName === "transform" || event.propertyName === "top") schedule4();
+        if (event.propertyName === "transform" || event.propertyName === "top") schedule2();
       };
       let watched = null;
       let watchedNodes = [];
@@ -3673,8 +3690,8 @@ ${PAD}` : "";
     },
     onSettingsChange: () => apply3(),
     stop() {
-      observer4?.disconnect();
-      observer4 = null;
+      observer2?.disconnect();
+      observer2 = null;
       const view = app.doc.defaultView;
       if (onResize) {
         view.removeEventListener("resize", onResize);
@@ -3687,7 +3704,7 @@ ${PAD}` : "";
       sizeObserver = null;
       watchSizes = null;
       onResize = null;
-      schedule4?.cancel();
+      schedule2?.cancel();
       reset(app.doc);
       app.doc.getElementById(STYLE_ID6)?.remove();
     }
@@ -3804,8 +3821,9 @@ ${PAD}` : "";
   });
   var buttonsOf = (el2) => [...el2.querySelectorAll('button, [role="button"]')];
   function isActionBar(el2) {
+    if (el2.textContent.trim()) return false;
     const buttons = buttonsOf(el2);
-    return buttons.length >= 3 && !el2.textContent.trim() && buttons.every((b) => b.getAttribute("aria-label"));
+    return buttons.length >= 3 && buttons.every((b) => b.getAttribute("aria-label"));
   }
   function isFollowUpBlock(el2) {
     const buttons = buttonsOf(el2);
@@ -3816,9 +3834,9 @@ ${PAD}` : "";
     if (!list) return [];
     const out = [];
     for (const bar2 of list.querySelectorAll("div")) {
-      if (!isActionBar(bar2)) continue;
       const next = bar2.nextElementSibling;
-      if (next && isFollowUpBlock(next)) out.push(next);
+      if (!next || !isActionBar(bar2)) continue;
+      if (isFollowUpBlock(next)) out.push(next);
     }
     return out;
   }
@@ -3966,7 +3984,7 @@ ${PAD}` : "";
   var OBSERVE = { childList: true, subtree: true, characterData: true };
   var transforms = /* @__PURE__ */ new Map();
   var sourceOf = /* @__PURE__ */ new WeakMap();
-  var observer5 = null;
+  var observer3 = null;
   var observedDoc = null;
   function roots(doc) {
     const list = [...doc.querySelectorAll(DRAWER)];
@@ -4076,7 +4094,7 @@ ${PAD}` : "";
       try {
         refreshFromMutations(records, doc);
       } finally {
-        if (observer5 === mo && doc.body) mo.observe(doc.body, OBSERVE);
+        if (observer3 === mo && doc.body) mo.observe(doc.body, OBSERVE);
       }
     });
     mo.observe(doc.body, OBSERVE);
@@ -4084,11 +4102,11 @@ ${PAD}` : "";
   }
   function ensureObserver() {
     const doc = app.doc;
-    if (observer5 && observedDoc !== doc) {
-      observer5.disconnect();
-      observer5 = null;
+    if (observer3 && observedDoc !== doc) {
+      observer3.disconnect();
+      observer3 = null;
     }
-    if (transforms.size && !observer5) {
+    if (transforms.size && !observer3) {
       observedDoc = doc;
       if (!doc.getElementById(STYLE_ID10)) {
         const style = doc.createElement("style");
@@ -4096,10 +4114,10 @@ ${PAD}` : "";
         style.textContent = `[${SOURCE2}]{display:none!important}`;
         (doc.head || doc.documentElement).appendChild(style);
       }
-      observer5 = watcher(doc);
-    } else if (!transforms.size && observer5) {
-      observer5.disconnect();
-      observer5 = null;
+      observer3 = watcher(doc);
+    } else if (!transforms.size && observer3) {
+      observer3.disconnect();
+      observer3 = null;
       doc.getElementById(STYLE_ID10)?.remove();
     }
   }
@@ -4371,8 +4389,8 @@ ${PAD}` : "";
     }
   });
   var rails = /* @__PURE__ */ new Map();
-  var observer6 = null;
-  var schedule5 = null;
+  var observer4 = null;
+  var schedule3 = null;
   var reposition = null;
   var stopTheme = null;
   var theme = "dark";
@@ -4560,19 +4578,19 @@ ${PAD}` : "";
         theme = t;
         for (const { rail } of rails.values()) rail.dataset.theme = t;
       });
-      schedule5 = timeThrottle(view, () => refresh(doc), 150);
+      schedule3 = timeThrottle(view, () => refresh(doc), 150);
       reposition = frameThrottle(view, placeAll);
       let settle2 = 0;
-      observer6 = new view.MutationObserver((records) => {
+      observer4 = new view.MutationObserver((records) => {
         if (records.every((r) => r.target.closest?.(`.${RAIL}`))) return;
-        if (touchesGrok(records, doc)) schedule5();
+        if (touchesGrok(records, doc)) schedule3();
         if (rails.size && touchesLayers(records)) {
           reposition();
           view.clearTimeout(settle2);
           settle2 = view.setTimeout(placeAll, 400);
         }
       });
-      observer6.observe(doc.body, { childList: true, subtree: true, characterData: true });
+      observer4.observe(doc.body, { childList: true, subtree: true, characterData: true });
       view.addEventListener("scroll", onScroll, true);
       view.addEventListener("resize", onScroll);
       refresh(doc);
@@ -4584,11 +4602,11 @@ ${PAD}` : "";
     },
     stop() {
       const view = app.doc.defaultView;
-      observer6?.disconnect();
-      observer6 = null;
+      observer4?.disconnect();
+      observer4 = null;
       view.removeEventListener("scroll", onScroll, true);
       view.removeEventListener("resize", onScroll);
-      schedule5?.cancel();
+      schedule3?.cancel();
       reposition?.cancel();
       stopTheme?.();
       for (const { rail } of rails.values()) rail.remove();
@@ -4657,7 +4675,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     try {
       button.click();
       let menu = null;
-      for (let i = 0; i < 20 && !menu; i += 1) {
+      for (let i = 0; i < 40 && !menu; i += 1) {
         await sleep2(view, 25);
         menu = doc.querySelector('[role="menu"]');
       }
@@ -5073,8 +5091,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   var startedAt = 0;
   var SHOW_UP_MS = 8e3;
   var off3 = null;
-  var observer7 = null;
-  var schedule6 = null;
+  var stopWatch4 = null;
   function visibleState(s = state, opts = settings16.store) {
     if (s === "streaming" && opts.showStreaming) return "streaming";
     if (s === "done" && opts.showDone) return "done";
@@ -5131,28 +5148,17 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     settings: settings16,
     start() {
       const doc = app.doc;
-      if (!doc.getElementById(STYLE_ID14)) {
-        const style = doc.createElement("style");
-        style.id = STYLE_ID14;
-        style.textContent = CSS6;
-        (doc.head || doc.documentElement).appendChild(style);
-      }
+      addStyle(doc, STYLE_ID14, CSS6);
       state = isStreaming() ? "streaming" : "idle";
-      schedule6 = timeThrottle(doc.defaultView, () => paint5(doc), 100);
       off3 = watchStreams(doc, (detail) => onStream2(detail, doc));
-      observer7 = new doc.defaultView.MutationObserver((records) => {
-        if (touchesGrok(records, doc)) schedule6();
-      });
-      observer7.observe(doc.body, { childList: true, subtree: true });
-      paint5(doc);
+      stopWatch4 = watchGrok(doc, paint5);
     },
     onSettingsChange: () => paint5(),
     stop() {
       off3?.();
       off3 = null;
-      observer7?.disconnect();
-      observer7 = null;
-      schedule6?.cancel();
+      stopWatch4?.();
+      stopWatch4 = null;
       for (const badge2 of app.doc.querySelectorAll(`.${BADGE}`)) badge2.remove();
       app.doc.getElementById(STYLE_ID14)?.remove();
     }
@@ -5207,7 +5213,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     }
     for (const el2 of doc.querySelectorAll(`[${LABEL_MARK}]`)) if (!kept.has(el2)) el2.removeAttribute(LABEL_MARK);
   }
-  var stopWatch2 = null;
+  var stopWatch5 = null;
   var incognito_default = definePlugin({
     name: "Incognito",
     description: "划词工具条上的幽灵按钮：用 Grok 的 Private Chat（无痕）新对话提问。普通提问时会先关掉小窗里残留的无痕。输入框里的“Private”标记默认只显示图标。",
@@ -5228,12 +5234,12 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     },
     start() {
       addStyle(app.doc, STYLE_ID15, `[${LABEL_MARK}]{display:none!important}`);
-      stopWatch2 = watchGrok(app.doc, compact);
+      stopWatch5 = watchGrok(app.doc, compact);
     },
     onSettingsChange: () => compact(app.doc),
     stop() {
-      stopWatch2?.();
-      stopWatch2 = null;
+      stopWatch5?.();
+      stopWatch5 = null;
       app.doc.getElementById(STYLE_ID15)?.remove();
       for (const el2 of app.doc.querySelectorAll(`[${LABEL_MARK}]`)) el2.removeAttribute(LABEL_MARK);
     }
@@ -5295,7 +5301,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     }
     return count;
   }
-  var observer8 = null;
+  var observer5 = null;
   var noGrokComLink_default = definePlugin({
     name: "NoGrokComLink",
     description: "隐藏 Grok 模型菜单（Auto / Fast / Expert）最下面的 “Go to grok.com” 和它上面的分隔线，其余选项不变。",
@@ -5311,7 +5317,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
         (doc.head || doc.documentElement).appendChild(style);
       }
       hideIn(doc);
-      observer8 = new doc.defaultView.MutationObserver((records) => {
+      observer5 = observeLayers(doc, (records) => {
         for (const record of records) {
           for (const node2 of record.addedNodes) {
             if (node2.nodeType !== 1) continue;
@@ -5321,11 +5327,10 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
           }
         }
       });
-      observer8.observe(doc.getElementById("layers") || doc.body, { childList: true, subtree: true });
     },
     stop() {
-      observer8?.disconnect();
-      observer8 = null;
+      observer5?.disconnect();
+      observer5 = null;
       app.doc.getElementById(STYLE_ID16)?.remove();
       for (const el2 of app.doc.querySelectorAll(`[${MARK6}]`)) el2.removeAttribute(MARK6);
     }
@@ -5456,7 +5461,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     }
     return true;
   }
-  var observer9 = null;
+  var observer6 = null;
   var onPopState = null;
   var noLinkPrompt_default = definePlugin({
     name: "NoLinkPrompt",
@@ -5468,7 +5473,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
       const doc = app.doc;
       const view = doc.defaultView;
       dismissIn(doc);
-      observer9 = new view.MutationObserver((records) => {
+      observer6 = observeLayers(doc, (records) => {
         if (isGrokEntryRoute(view.location)) {
           dismissIn(doc);
           return;
@@ -5483,15 +5488,14 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
           }
         }
       });
-      observer9.observe(doc.getElementById("layers") || doc.body, { childList: true, subtree: true });
       onPopState = () => {
         if (isGrokEntryRoute(view.location)) dismissIn(doc);
       };
       view.addEventListener("popstate", onPopState);
     },
     stop() {
-      observer9?.disconnect();
-      observer9 = null;
+      observer6?.disconnect();
+      observer6 = null;
       if (onPopState) {
         app.doc.defaultView?.removeEventListener("popstate", onPopState);
         onPopState = null;
@@ -5590,8 +5594,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     });
   }
   function watchTips(doc) {
-    const host = doc.getElementById("layers") || doc.body;
-    tips = new doc.defaultView.MutationObserver((records) => {
+    tips = observeLayers(doc, (records) => {
       if (!hovered) return;
       for (const record of records) {
         for (const node2 of record.addedNodes) {
@@ -5601,7 +5604,6 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
         }
       }
     });
-    tips.observe(host, { childList: true, subtree: true });
   }
   var PRESS = ["pointerdown", "mousedown", "pointerup", "mouseup", "touchstart", "touchend"];
   var postGrok_default = definePlugin({
@@ -5739,28 +5741,47 @@ ${prompt}` : "{url}";
     for (const root of roots2(doc)) count += markList(doc, messageList(root));
     return count;
   }
+  var checkedNonLoose = /* @__PURE__ */ new WeakMap();
+  var styleKey = (el2) => `${el2.className || ""}|${el2.getAttribute("style") || ""}`;
   function markList(doc, list) {
     if (!list) return 0;
     if (!list.hasAttribute(MSGS)) list.setAttribute(MSGS, "");
     const view = doc.defaultView;
+    const looseCache = /* @__PURE__ */ new Map();
+    const toMark = /* @__PURE__ */ new Set();
+    const isLoose = (e) => {
+      let v = looseCache.get(e);
+      if (v === void 0) {
+        const s = view.getComputedStyle(e);
+        v = isLooseBody(parseFloat(s.fontSize), parseFloat(s.lineHeight));
+        looseCache.set(e, v);
+      }
+      return v;
+    };
     let count = 0;
     for (const el2 of list.querySelectorAll("span, div, p, li")) {
       if (el2.hasAttribute(MARK8)) {
         count += 1;
         continue;
       }
+      const key = styleKey(el2);
+      if (checkedNonLoose.get(el2) === key) continue;
       if (!hasOwnText(el2) || el2.closest("pre, code, h1, h2, h3, h4, h5, h6")) continue;
       let target = null;
       for (let e = el2; e && e !== list; e = e.parentElement) {
-        const s = view.getComputedStyle(e);
-        if (!isLooseBody(parseFloat(s.fontSize), parseFloat(s.lineHeight))) break;
+        if (!isLoose(e)) break;
         target = e;
       }
-      if (target && !target.hasAttribute(MARK8)) {
-        target.setAttribute(MARK8, "");
-        count += 1;
+      if (target) {
+        if (!target.hasAttribute(MARK8) && !toMark.has(target)) {
+          toMark.add(target);
+          count += 1;
+        }
+      } else {
+        checkedNonLoose.set(el2, key);
       }
     }
+    for (const target of toMark) target.setAttribute(MARK8, "");
     return count;
   }
   var stop9 = null;
@@ -5779,6 +5800,7 @@ ${prompt}` : "{url}";
     },
     onSettingsChange() {
       const doc = app.doc;
+      checkedNonLoose = /* @__PURE__ */ new WeakMap();
       addStyle(doc, STYLE_ID20, css3());
       if (!settings19.store.fullPage) {
         for (const el2 of doc.querySelectorAll(`main [${MARK8}]`)) el2.removeAttribute(MARK8);
@@ -5790,6 +5812,7 @@ ${prompt}` : "{url}";
       const doc = app.doc;
       stop9?.();
       stop9 = null;
+      checkedNonLoose = /* @__PURE__ */ new WeakMap();
       doc.getElementById(STYLE_ID20)?.remove();
       for (const el2 of doc.querySelectorAll(`[${MARK8}]`)) el2.removeAttribute(MARK8);
       for (const el2 of doc.querySelectorAll(`[${MSGS}]`)) el2.removeAttribute(MSGS);
@@ -5820,7 +5843,7 @@ ${prompt}` : "{url}";
 
   // src/plugins/noSuggestions.js
   var MARK9 = "data-askx-no-suggestions";
-  var observer10 = null;
+  var stopWatch6 = null;
   function isSuggestionRow(node2, composer) {
     if (node2.contains(composer) || node2.querySelector('textarea, [contenteditable="true"]')) return false;
     const buttons = [...node2.querySelectorAll('button, [role="button"]')];
@@ -5843,19 +5866,6 @@ ${prompt}` : "{url}";
     for (const el2 of doc.querySelectorAll(`[${MARK9}]`)) if (!rows.has(el2)) el2.removeAttribute(MARK9);
     return rows.size;
   }
-  var scheduleNoSugg = null;
-  function runHideSuggestions() {
-    if (!observer10) return;
-    observer10.disconnect();
-    try {
-      hideSuggestions();
-    } finally {
-      if (observer10 && app.doc.body) observer10.observe(app.doc.body, { childList: true, subtree: true });
-    }
-  }
-  function onMutations(records) {
-    if (touchesGrok(records, app.doc)) scheduleNoSugg?.();
-  }
   var noSuggestions_default = definePlugin({
     name: "NoSuggestions",
     description: "隐藏 Grok 输入框下面那排功能提示按钮（Create Videos、Create Images、Edit Image、Latest News 等），小窗和 Grok 全页都生效。",
@@ -5864,22 +5874,12 @@ ${prompt}` : "{url}";
     enabledByDefault: true,
     start() {
       const doc = app.doc;
-      if (!doc.getElementById("askx-no-suggestions")) {
-        const style = doc.createElement("style");
-        style.id = "askx-no-suggestions";
-        style.textContent = `[${MARK9}] { display: none !important; }`;
-        (doc.head || doc.documentElement).appendChild(style);
-      }
-      scheduleNoSugg = timeThrottle(doc.defaultView, runHideSuggestions, 120);
-      hideSuggestions();
-      observer10 = new doc.defaultView.MutationObserver(onMutations);
-      observer10.observe(doc.body, { childList: true, subtree: true });
+      addStyle(doc, "askx-no-suggestions", `[${MARK9}] { display: none !important; }`);
+      stopWatch6 = watchGrok(doc, hideSuggestions);
     },
     stop() {
-      scheduleNoSugg?.cancel();
-      scheduleNoSugg = null;
-      observer10?.disconnect();
-      observer10 = null;
+      stopWatch6?.();
+      stopWatch6 = null;
       app.doc.getElementById("askx-no-suggestions")?.remove();
       for (const node2 of app.doc.querySelectorAll(`[${MARK9}]`)) node2.removeAttribute(MARK9);
     }
@@ -6002,7 +6002,7 @@ ${prompt}` : "{url}";
   });
 
   // src/meta-info.js
-  var META = { name: "Ask X", version: "1.24.9", release: "20261215" };
+  var META = { name: "Ask X", version: "1.24.10", release: "20261215" };
 
   // src/ui/settingsModal.js
   var CATEGORIES = [

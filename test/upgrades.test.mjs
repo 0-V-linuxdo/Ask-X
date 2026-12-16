@@ -457,3 +457,49 @@ test('incognito button uses the native X ghost by default, the Ask X ghost on re
   manager.mergePluginData('Incognito', { icon: 'askx' });
   assert.equal(ghost(), ICONS.ghost);
 });
+
+test('touchesGrok skips timeline mutations outside #layers without scanning added subtrees', async () => {
+  const { touchesGrok } = await import('../src/grok.js');
+  const dom = new JSDOM('<!doctype html><body><main><div id="feed"></div></main><div id="layers"></div></body>', { url: 'https://x.com/home' });
+  windows.push(dom.window);
+  const doc = dom.window.document;
+  const tweet = doc.createElement('article');
+  tweet.innerHTML = '<div><span>hello</span></div>';
+  let scanned = 0;
+  tweet.querySelector = () => { scanned += 1; return null; };
+  assert.equal(touchesGrok([{ target: doc.getElementById('feed'), addedNodes: [tweet], removedNodes: [] }], doc), false);
+  assert.equal(scanned, 0, 'must skip querySelector on timeline subtrees when #layers exists');
+
+  const wrap = doc.createElement('div');
+  wrap.innerHTML = '<div data-testid="GrokDrawer"></div>';
+  assert.equal(touchesGrok([{ target: doc.getElementById('layers'), addedNodes: [wrap], removedNodes: [] }], doc), true);
+});
+
+test('observeLayers narrows from body to #layers once #layers mounts late', async () => {
+  const { observeLayers } = await import('../src/grok.js');
+  const dom = new JSDOM('<!doctype html><body><main id="feed"></main></body>', { url: 'https://x.com/home' });
+  windows.push(dom.window);
+  const doc = dom.window.document;
+  let calls = 0;
+  const obs = observeLayers(doc, () => { calls += 1; });
+  try {
+    const layers = doc.createElement('div');
+    layers.id = 'layers';
+    doc.body.appendChild(layers);
+    await new Promise((r) => dom.window.setTimeout(r, 10));
+    const afterMount = calls;
+    assert.ok(afterMount >= 1);
+
+    // Mutations in <main> must no longer trigger after narrowing to #layers.
+    doc.getElementById('feed').appendChild(doc.createElement('article'));
+    await new Promise((r) => dom.window.setTimeout(r, 10));
+    assert.equal(calls, afterMount);
+
+    // Mutations inside #layers still trigger.
+    layers.appendChild(doc.createElement('div'));
+    await new Promise((r) => dom.window.setTimeout(r, 10));
+    assert.ok(calls > afterMount);
+  } finally {
+    obs.disconnect();
+  }
+});

@@ -26,8 +26,9 @@ const settings = definePluginSettings({
 const buttonsOf = (el) => [...el.querySelectorAll('button, [role="button"]')];
 
 function isActionBar(el) {
+  if (el.textContent.trim()) return false;
   const buttons = buttonsOf(el);
-  return buttons.length >= 3 && !el.textContent.trim() && buttons.every((b) => b.getAttribute('aria-label'));
+  return buttons.length >= 3 && buttons.every((b) => b.getAttribute('aria-label'));
 }
 
 export function isFollowUpBlock(el) {
@@ -42,9 +43,9 @@ export function findFollowUps(root) {
   if (!list) return [];
   const out = [];
   for (const bar of list.querySelectorAll('div')) {
-    if (!isActionBar(bar)) continue;
     const next = bar.nextElementSibling;
-    if (next && isFollowUpBlock(next)) out.push(next);
+    if (!next || !isActionBar(bar)) continue;
+    if (isFollowUpBlock(next)) out.push(next);
   }
   return out;
 }

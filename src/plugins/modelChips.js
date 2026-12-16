@@ -81,7 +81,7 @@ export async function chooseMode(root, mode) {
   try {
     button.click();
     let menu = null;
-    for (let i = 0; i < 20 && !menu; i += 1) { await sleep(view, 25); menu = doc.querySelector('[role="menu"]'); }
+    for (let i = 0; i < 40 && !menu; i += 1) { await sleep(view, 25); menu = doc.querySelector('[role="menu"]'); }
     const item = menu && menuItemFor(menu, mode);
     if (item) item.click();
     else if (menu) doc.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
