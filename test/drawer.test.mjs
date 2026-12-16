@@ -154,3 +154,47 @@ test('no drawer on the page reports no-drawer', async () => {
     assert.deepEqual(await askGrok('q', base, dom.window.document), { ok: false, reason: 'no-drawer' });
   } finally { restore(); }
 });
+
+test('openDrawer skips Ask X settings button in header and survives drawer remount on New Chat', async () => {
+  const dom = new JSDOM('<!doctype html><body><div id="layers"></div></body>', { url: 'https://x.com/i/history', pretendToBeVisual: true });
+  const { document: doc } = dom.window;
+  const restore = useGlobals(dom);
+  const clicks = [];
+  const layers = doc.getElementById('layers');
+
+  function mountDrawer(state) {
+    layers.textContent = '';
+    const d = doc.createElement('div');
+    d.dataset.testid = 'GrokDrawer';
+    if (state === 'collapsed') {
+      const header = doc.createElement('div');
+      header.dataset.testid = 'GrokDrawerHeader';
+      const settingsBtn = doc.createElement('button');
+      settingsBtn.className = 'askx-header-settings-btn';
+      settingsBtn.addEventListener('click', () => clicks.push('settings'));
+      const openBtn = doc.createElement('button');
+      openBtn.setAttribute('aria-label', 'Grok');
+      openBtn.addEventListener('click', () => { clicks.push('open'); setTimeout(() => mountDrawer('chat'), 20); });
+      header.append(settingsBtn, openBtn);
+      d.appendChild(header);
+    } else {
+      if (state === 'chat') {
+        const newBtn = doc.createElement('button');
+        newBtn.setAttribute('aria-label', 'New Chat');
+        newBtn.addEventListener('click', () => { clicks.push('newChat'); setTimeout(() => mountDrawer('empty'), 20); });
+        d.appendChild(newBtn);
+      }
+      const ta = doc.createElement('textarea');
+      d.appendChild(ta);
+    }
+    layers.appendChild(d);
+  }
+
+  mountDrawer('collapsed');
+  try {
+    const result = await askGrok('hello', { ...base, privateMode: 'keep' }, doc);
+    assert.equal(result.ok, true);
+    assert.deepEqual(clicks, ['open', 'newChat']);
+    assert.equal(doc.querySelector('[data-testid="GrokDrawer"] textarea').value, 'hello');
+  } finally { restore(); }
+});

@@ -70,16 +70,24 @@ export function isPrivateOn(drawer, labels = xLabels()) {
   return labels.privateNotice.some((notice) => text.includes(notice));
 }
 
-export async function openDrawer(doc = document, timeout = 2_500) {
+function liveDrawer(drawer) {
+  if (!drawer) return null;
+  return drawer.isConnected ? drawer : getDrawer(drawer.ownerDocument);
+}
+
+export async function openDrawer(doc = document, timeout = 6_000) {
   let drawer = getDrawer(doc);
   if (!drawer) return null;
   if (getComposer(drawer)) return drawer;
   // Only use the drawer's own header: the sidebar /i/grok link would
   // navigate away to the full-page Grok.
   // The header is a <button> when the drawer is fully closed and a <div>
-  // wrapping a <button> when it is collapsed to a bar.
+  // wrapping a <button> when it is collapsed to a bar. Skip Ask X's own
+  // settings button if present.
   const header = drawer.querySelector(HEADER);
-  const opener = header?.matches('button') ? header : header?.querySelector('button') || drawer.querySelector('button');
+  const opener = header?.matches('button')
+    ? header
+    : header?.querySelector('button:not(.askx-header-settings-btn)') || drawer.querySelector('button:not(.askx-header-settings-btn)');
   opener?.click();
   return waitFor(() => {
     drawer = getDrawer(doc);
@@ -91,16 +99,23 @@ export async function startNewChat(drawer, labels = xLabels()) {
   const button = findButton(drawer, labels.newChat);
   if (!button) return { changed: false };
   button.click();
-  const ok = await waitFor(() => !findButton(drawer, labels.newChat) && getComposer(drawer), { timeout: 2_500 });
+  const ok = await waitFor(() => {
+    const live = liveDrawer(drawer);
+    return live && !findButton(live, labels.newChat) && getComposer(live);
+  }, { timeout: 3_500 });
   return { changed: true, ok: Boolean(ok) };
 }
 
 export async function setPrivate(drawer, wanted, labels = xLabels()) {
-  if (isPrivateOn(drawer, labels) === wanted) return { ok: true, changed: false };
-  const button = findButton(drawer, labels.privateChat);
+  const initial = liveDrawer(drawer);
+  if (isPrivateOn(initial, labels) === wanted) return { ok: true, changed: false };
+  const button = findButton(initial, labels.privateChat);
   if (!button) return { ok: false, changed: false };
   button.click();
-  const ok = await waitFor(() => isPrivateOn(drawer, labels) === wanted, { timeout: 1_500 });
+  const ok = await waitFor(() => {
+    const live = liveDrawer(drawer);
+    return live && isPrivateOn(live, labels) === wanted;
+  }, { timeout: 2_000 });
   return { ok: Boolean(ok), changed: true };
 }
 
@@ -199,7 +214,7 @@ export async function writePrompt(composer, prompt, mode = 'append', draft = rea
 }
 
 export async function sendPrompt(drawer, labels = xLabels()) {
-  const button = await waitFor(() => findButton(drawer, labels.send), { timeout: 1_500 });
+  const button = await waitFor(() => findButton(liveDrawer(drawer), labels.send), { timeout: 2_000 });
   if (!button) return false;
   button.click();
   return true;
@@ -210,9 +225,11 @@ export async function sendPrompt(drawer, labels = xLabels()) {
  * @param {{newChat:boolean, privateMode:'on'|'off'|'keep', writeMode:string, autoSend:boolean}} plan
  */
 export async function askGrok(prompt, plan, doc = document) {
-  const labels = xLabels();
-  const drawer = await openDrawer(doc);
+  // Open the drawer before scanning webpack chunks for labels so X starts
+  // lazy-loading/expanding the drawer immediately on click.
+  let drawer = await openDrawer(doc);
   if (!drawer) return { ok: false, reason: getDrawer(doc) ? 'not-ready' : 'no-drawer' };
+  const labels = xLabels();
 
   const notes = [];
   // Private Chat can only be switched on an empty conversation, so a private
@@ -223,10 +240,12 @@ export async function askGrok(prompt, plan, doc = document) {
   if (needsEmpty) {
     const result = await startNewChat(drawer, labels);
     if (result.changed && !result.ok) notes.push('new-chat-slow');
+    drawer = liveDrawer(drawer) || getDrawer(doc) || drawer;
   }
   if (plan.privateMode !== 'keep') {
     const result = await setPrivate(drawer, plan.privateMode === 'on', labels);
     if (!result.ok) notes.push('private-unavailable');
+    drawer = liveDrawer(drawer) || getDrawer(doc) || drawer;
   }
 
   const composer = getComposer(drawer);
@@ -240,5 +259,5 @@ export async function askGrok(prompt, plan, doc = document) {
     sent = await sendPrompt(drawer, labels);
     if (!sent) notes.push('send-failed');
   }
-  return { ok: true, sent, private: isPrivateOn(drawer, labels), notes, composer };
+  return { ok: true, sent, private: isPrivateOn(liveDrawer(drawer), labels), notes, composer };
 }

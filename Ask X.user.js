@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Ask X
 // @namespace    0_V userscripts/Ask X
-// @version      1.24.8
-// @update-log   [20261215] v1.24.8 - Adapt to X's updated post DOM: prefer the post's own <time> status link and ignore quoted-post (<div role="link">) and inline tweetText links in findPostSource/postText, and match multi-path Grok action buttons in the bottom action bar.
+// @version      1.24.9
+// @update-log   [20261215] v1.24.9 - Fix Grok drawer slow-open & timeout errors: open the drawer before scanning webpack labels, raise cold-open timeout to 6s, skip Ask X's header settings button when expanding, and follow live GrokDrawer remounts during New Chat / Private / Send.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
@@ -456,12 +456,16 @@ ${prompt}` : prompt;
     const text = drawer?.textContent || "";
     return labels.privateNotice.some((notice) => text.includes(notice));
   }
-  async function openDrawer(doc = document, timeout = 2500) {
+  function liveDrawer(drawer) {
+    if (!drawer) return null;
+    return drawer.isConnected ? drawer : getDrawer(drawer.ownerDocument);
+  }
+  async function openDrawer(doc = document, timeout = 6e3) {
     let drawer = getDrawer(doc);
     if (!drawer) return null;
     if (getComposer(drawer)) return drawer;
     const header = drawer.querySelector(HEADER);
-    const opener = header?.matches("button") ? header : header?.querySelector("button") || drawer.querySelector("button");
+    const opener = header?.matches("button") ? header : header?.querySelector("button:not(.askx-header-settings-btn)") || drawer.querySelector("button:not(.askx-header-settings-btn)");
     opener?.click();
     return waitFor(() => {
       drawer = getDrawer(doc);
@@ -472,15 +476,22 @@ ${prompt}` : prompt;
     const button = findButton(drawer, labels.newChat);
     if (!button) return { changed: false };
     button.click();
-    const ok = await waitFor(() => !findButton(drawer, labels.newChat) && getComposer(drawer), { timeout: 2500 });
+    const ok = await waitFor(() => {
+      const live2 = liveDrawer(drawer);
+      return live2 && !findButton(live2, labels.newChat) && getComposer(live2);
+    }, { timeout: 3500 });
     return { changed: true, ok: Boolean(ok) };
   }
   async function setPrivate(drawer, wanted, labels = xLabels()) {
-    if (isPrivateOn(drawer, labels) === wanted) return { ok: true, changed: false };
-    const button = findButton(drawer, labels.privateChat);
+    const initial = liveDrawer(drawer);
+    if (isPrivateOn(initial, labels) === wanted) return { ok: true, changed: false };
+    const button = findButton(initial, labels.privateChat);
     if (!button) return { ok: false, changed: false };
     button.click();
-    const ok = await waitFor(() => isPrivateOn(drawer, labels) === wanted, { timeout: 1500 });
+    const ok = await waitFor(() => {
+      const live2 = liveDrawer(drawer);
+      return live2 && isPrivateOn(live2, labels) === wanted;
+    }, { timeout: 2e3 });
     return { ok: Boolean(ok), changed: true };
   }
   function readValue(el2) {
@@ -570,25 +581,27 @@ ${PAD}` : "";
     return readValue(composer).includes(prompt.replace(/\n+$/u, "").split("\n")[0]);
   }
   async function sendPrompt(drawer, labels = xLabels()) {
-    const button = await waitFor(() => findButton(drawer, labels.send), { timeout: 1500 });
+    const button = await waitFor(() => findButton(liveDrawer(drawer), labels.send), { timeout: 2e3 });
     if (!button) return false;
     button.click();
     return true;
   }
   async function askGrok(prompt, plan, doc = document) {
-    const labels = xLabels();
-    const drawer = await openDrawer(doc);
+    let drawer = await openDrawer(doc);
     if (!drawer) return { ok: false, reason: getDrawer(doc) ? "not-ready" : "no-drawer" };
+    const labels = xLabels();
     const notes = [];
     const needsEmpty = plan.newChat || plan.privateMode !== "keep" && isPrivateOn(drawer, labels) !== (plan.privateMode === "on");
     const draft2 = readValue(getComposer(drawer) || { textContent: "" });
     if (needsEmpty) {
       const result = await startNewChat(drawer, labels);
       if (result.changed && !result.ok) notes.push("new-chat-slow");
+      drawer = liveDrawer(drawer) || getDrawer(doc) || drawer;
     }
     if (plan.privateMode !== "keep") {
       const result = await setPrivate(drawer, plan.privateMode === "on", labels);
       if (!result.ok) notes.push("private-unavailable");
+      drawer = liveDrawer(drawer) || getDrawer(doc) || drawer;
     }
     const composer = getComposer(drawer);
     if (!composer) return { ok: false, reason: "no-composer", notes };
@@ -600,7 +613,7 @@ ${PAD}` : "";
       sent = await sendPrompt(drawer, labels);
       if (!sent) notes.push("send-failed");
     }
-    return { ok: true, sent, private: isPrivateOn(drawer, labels), notes, composer };
+    return { ok: true, sent, private: isPrivateOn(liveDrawer(drawer), labels), notes, composer };
   }
 
   // src/grok.js
@@ -5989,7 +6002,7 @@ ${prompt}` : "{url}";
   });
 
   // src/meta-info.js
-  var META = { name: "Ask X", version: "1.24.8", release: "20261215" };
+  var META = { name: "Ask X", version: "1.24.9", release: "20261215" };
 
   // src/ui/settingsModal.js
   var CATEGORIES = [
