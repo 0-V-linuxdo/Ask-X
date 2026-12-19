@@ -45,6 +45,7 @@ export const ICONS = {
   reconnect: svg('<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>'),
   link: svg('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
   type: svg('<path d="M4 7V4h16v3M9 20h6M12 4v16"/>'),
+  arrowUpRight: svg('<path d="M7 17 17 7"/><path d="M7 7h10v10"/>'),
   sliders: svg('<path d="M14 17H5M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>')
 };
 ICONS.starFilled = ICONS.star.replace('fill="none"', 'fill="currentColor"');

@@ -2,7 +2,7 @@
   "id": "ask-x",
   "name": "Ask X",
   "namespace": "0_V userscripts/Ask X",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Select text on X and ask Grok in the side drawer (Userscript++): opens a new chat by default, Private Chat, quick prompts, AutoRetry, AutoReconnect, and adaptive ZH/EN UI.",
   "author": "0-V",
   "license": "GPL-3.0-or-later",

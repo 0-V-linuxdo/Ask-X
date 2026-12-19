@@ -668,3 +668,41 @@ test('Settings modal Recent tab: sorts newest-first within 7 days, excludes requ
     }
   }
 });
+
+test('PostGrokTop: hides bottom Grok slot in [role="group"], inserts native-style button before More caret, and delegates click', async () => {
+  const { relocateInArticle } = await import('../src/plugins/postGrokTop.js');
+  const { postGrokButton } = await import('../src/plugins/postGrok.js');
+  const dom = new JSDOM(`<!doctype html><body><main>
+    <article data-testid="tweet">
+      <div class="header-right">
+        <button data-testid="caret" aria-label="More" type="button"><svg><path d="M3 12c0-1.1"/></svg></button>
+      </div>
+      <div role="group">
+        <div id="slot"><div class="inner"><button id="orig" aria-label="Grok actions" type="button"><svg><path d="M12.745 20.54l10.97-8.19"/></svg></button></div></div>
+        <div><button data-testid="bookmark" aria-label="Bookmark" type="button"></button></div>
+      </div>
+    </article>
+  </main></body>`, { url: 'https://x.com/home' });
+  windows.push(dom.window);
+  const doc = dom.window.document;
+  const article = doc.querySelector('article');
+  assert.equal(relocateInArticle(article, doc), true);
+
+  const slot = doc.getElementById('slot');
+  const orig = doc.getElementById('orig');
+  const caret = doc.querySelector('[data-testid="caret"]');
+  const topBtn = caret.previousElementSibling;
+  assert.ok(slot.hasAttribute('data-askx-top-grok-hidden'), 'original bottom slot is hidden via attribute');
+  assert.equal(orig.closest('[role="group"]'), doc.querySelector('[role="group"]'), 'original React-owned button is never reparented');
+  assert.ok(topBtn.classList.contains('askx-top-grok-btn'), 'new button inserted directly to the left of More caret');
+  assert.equal(postGrokButton(topBtn.querySelector('svg')), topBtn, 'PostGrok recognizes top-right button');
+
+  let origClicks = 0;
+  orig.addEventListener('click', () => { origClicks += 1; });
+  topBtn.click();
+  assert.equal(origClicks, 1, 'delegates click to original Grok button when PostGrok is not intercepting');
+
+  // Idempotent on second call
+  assert.equal(relocateInArticle(article, doc), true);
+  assert.equal(doc.querySelectorAll('.askx-top-grok-btn').length, 1);
+});

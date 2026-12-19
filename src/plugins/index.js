@@ -24,6 +24,7 @@ import noGrokComLink from './noGrokComLink.js';
 import noLinkAccounts from './noLinkAccounts.js';
 import noLinkPrompt from './noLinkPrompt.js';
 import postGrok from './postGrok.js';
+import postGrokTop from './postGrokTop.js';
 import noSideScroll from './noSideScroll.js';
 import postTypography from './postTypography.js';
 import noVoiceMode from './noVoiceMode.js';
@@ -37,7 +38,7 @@ import userQuotes from './userQuotes.js';
 // Markdown before UserQuotes: it rebuilds a message first, then UserQuotes
 // decorates the quote lines of the result.
 export const ALL_PLUGINS = [
-  askGrok, newChat, incognito, quoteFormat, quickPrompts, followUp, postGrok,
+  askGrok, newChat, incognito, quoteFormat, quickPrompts, followUp, postGrok, postGrokTop,
   markdown, userQuotes, betterLinks, postTypography, customGreeting, drawerHeight, composerOpacity,
   grokScrollbars, noSideScroll, modelChips,
   messageNavigator, inputHistory, responseNotification, completeToast, statusBadge, grokState,

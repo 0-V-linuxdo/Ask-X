@@ -136,6 +136,7 @@ export const EN_STRINGS = {
   '隐藏 Grok 输入框下面那排功能提示按钮（Create Videos、Create Images、Edit Image、Latest News 等），小窗和 Grok 全页都生效。': 'Hides the suggestion buttons below the Grok composer (Create Videos, Create Images, Edit Image, Latest News, etc.).',
   '隐藏 Grok 输入框里的语音模式按钮（输入框为空时那个圆形声波按钮）。输入文字后出现的发送按钮不受影响。': 'Hides the voice mode button inside the empty Grok composer without affecting the send button.',
   '接管帖子上 X 自带的 Grok 按钮：点一下用你自己的提示词（默认“解释一下”）问 Grok 这条帖子，而不是 X 固定的问法；悬停提示也可以自定义；可选自动发送、无痕。': 'Takes over X’s native Grok button on posts to ask with your own prompt, tooltip, auto-send, and Private Chat options.',
+  '把 X 新 UI 里帖子底部的 Grok 按钮移回原来的位置：帖子右上角三个点（···）按钮的左侧。': 'Moves the post Grok button from X’s bottom action bar back to its classic spot to the left of the top-right More (···) button.',
   'Grok 里的消息文字改用和 X 帖子一样的字号与行距（15px / 20px），不再有过大的行距和段距，列表的项距和缩进也随之收紧；小窗和 Grok 全页都生效，全页可单独关闭。': 'Matches Grok message typography to X posts (15px / 20px) with tighter spacing and list indentation.',
   '在划词工具条上加“解释”“翻译”这类一键提问按钮，每个按钮有自己的图标和提问模板。': 'Adds one-click preset buttons (like Explain and Translate) with custom icons and prompt templates to the selection toolbar.',
   '自定义写进 Grok 的引用格式。关闭时用默认格式“来源：链接 + > 原文”。': 'Customizes the quote format inserted into Grok. Uses the default link + > quote format when off.',
