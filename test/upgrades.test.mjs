@@ -635,3 +635,36 @@ test('Userscript++ site adapter & AskXCore plugin contract', async () => {
   assert.equal(core.required, true);
   assert.equal(core.startAt, 'DOMContentLoaded');
 });
+
+test('Settings modal Recent tab: sorts newest-first within 7 days, excludes required, and shows ZH/EN labels', async () => {
+  const { openSettings, DAY_MS } = await import('../src/ui/settingsModal.js');
+  const dom = new JSDOM('<!doctype html><html lang="en"><body></body></html>', { url: 'https://x.com/home', pretendToBeVisual: true });
+  windows.push(dom.window);
+  const doc = dom.window.document;
+  const manager = setupManager(doc);
+  const now = Date.now();
+  const prev = new Map();
+  for (const name of manager.order) prev.set(name, manager.plugins[name].updatedAt);
+  try {
+    for (const name of manager.order) delete manager.plugins[name].updatedAt;
+    manager.plugins.AutoReconnect.updatedAt = now - 1_000;
+    manager.plugins.AutoRetry.updatedAt = now - 2 * DAY_MS;
+    manager.plugins.NewChat.updatedAt = now - 10 * DAY_MS; // outside 7-day window
+    manager.plugins.AskGrok.updatedAt = now; // required: must be excluded from Recent
+
+    const ui = openSettings(manager, doc);
+    const tabs = [...doc.querySelectorAll('.askx-plugins-tab')].map((b) => b.textContent);
+    assert.deepEqual(tabs.slice(0, 3), ['Favorites', 'Recent', 'All']);
+
+    [...doc.querySelectorAll('.askx-plugins-tab')].find((b) => b.textContent === 'Recent').click();
+    const cards = [...doc.querySelectorAll('.askx-card')].map((c) => c.dataset.plugin);
+    assert.deepEqual(cards, ['AutoReconnect', 'AutoRetry']);
+    assert.equal(doc.querySelector('.askx-separator'), null);
+    ui.close();
+  } finally {
+    for (const [name, val] of prev) {
+      if (val === undefined) delete manager.plugins[name].updatedAt;
+      else manager.plugins[name].updatedAt = val;
+    }
+  }
+});

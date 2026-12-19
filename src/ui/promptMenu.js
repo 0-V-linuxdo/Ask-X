@@ -80,7 +80,7 @@ export const PROMPT_MENU_CSS = `
 .${MENU} {
   --askx-bg: #000; --askx-fg: #e7e9ea; --askx-muted: #71767b; --askx-hover: rgba(231, 233, 234, 0.1);
   --askx-shadow: 0 0 15px rgba(255, 255, 255, 0.2), 0 0 3px 1px rgba(255, 255, 255, 0.15);
-  position: fixed; z-index: 2147483647; display: flex; flex-direction: column; min-width: 160px; max-width: 320px;
+  position: fixed; z-index: 2147483647; display: flex; flex-direction: column; min-width: 160px; max-width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; overflow-x: hidden;
   padding: 4px; border-radius: 12px; color: var(--askx-fg); background: var(--askx-bg); box-shadow: var(--askx-shadow);
   font: 400 14px/20px TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; user-select: none;
 }

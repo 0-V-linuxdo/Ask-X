@@ -26,6 +26,7 @@ export const tr = (text, doc = app.doc) => (isEn(doc) ? (EN_STRINGS[text] ?? tex
 export const EN_STRINGS = {
   // Categories & Filters
   '收藏': 'Favorites',
+  '最近': 'Recent',
   '全部': 'All',
   '输入框': 'Composer',
   '外观': 'Appearance',
@@ -58,6 +59,7 @@ export const EN_STRINGS = {
   'Ask X 运行必需的插件': 'Required for Ask X to run',
   '没有匹配的插件。': 'No matching plugins.',
   '还没有收藏。点插件上的星标收藏到这里。': 'No favorites yet. Click the star on a plugin to add it here.',
+  '最近 7 天没有更新的插件。': 'No plugins updated in the last 7 days.',
   '这个分类下没有插件。': 'No plugins in this category.',
   '开关功能，点调节图标设置插件。改动即时生效。': 'Toggle features or click the sliders icon to configure. Changes take effect immediately.',
   '在 X 上划词问 Grok 小窗。每个功能都是一个插件，可单独开关和设置。': 'Select text on X to ask Grok in the side drawer. Every feature is an independent plugin.',

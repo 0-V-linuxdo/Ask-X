@@ -60,9 +60,9 @@ export function createSelect(doc, options, value, onChange, layer, { className =
     const box = trigger.getBoundingClientRect();
     const view = doc.defaultView;
     menu.style.minWidth = `${Math.max(128, Math.round(box.width))}px`;
-    const left = Math.min(box.left, view.innerWidth - menu.offsetWidth - 8);
+    const left = Math.max(8, Math.min(box.left, view.innerWidth - menu.offsetWidth - 8));
     let top = box.bottom + 4;
-    if (top + menu.offsetHeight > view.innerHeight - 8) top = box.top - menu.offsetHeight - 4;
+    if (top + menu.offsetHeight > view.innerHeight - 8) top = Math.max(8, box.top - menu.offsetHeight - 4);
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.round(top)}px`;
     trigger.setAttribute('aria-expanded', 'true');

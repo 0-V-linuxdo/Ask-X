@@ -12,8 +12,12 @@ import { el } from './dom.js';
 import { keepEdges } from './gutter.js';
 import { confirmDialog, openPluginDialog } from './pluginDialog.js';
 
+export const RECENT_DAYS = 7;
+export const DAY_MS = 86_400_000;
+
 export const CATEGORIES = [
   { id: 'favorites', label: '收藏' },
+  { id: 'recent', label: '最近' },
   { id: 'all', label: '全部' },
   { id: 'composer', label: '输入框' },
   { id: 'appearance', label: '外观' },
@@ -75,31 +79,48 @@ function pluginsTab(doc, manager, layer) {
   };
   const root = el(doc, 'div', { class: 'askx-tab askx-plugins' });
   const tabs = el(doc, 'div', { class: 'askx-plugins-tabs', role: 'tablist' });
+  tabs.addEventListener('wheel', (e) => {
+    if (tabs.scrollWidth <= tabs.clientWidth) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      tabs.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
+  }, { passive: false });
   const list = el(doc, 'div', { class: 'askx-plugins-list' });
   const search = el(doc, 'input', { type: 'text', class: 'askx-input askx-search', placeholder: t(`搜索 ${all.length} 个插件…`, `Search ${all.length} plugins…`, doc), 'aria-label': tr('搜索插件', doc) });
   search.addEventListener('input', () => { state.search = search.value; renderList(); });
   const filters = FILTERS.map((f) => ({ ...f, label: tr(f.label, doc) }));
   const filter = createSelect(doc, filters, state.filter, (v) => { state.filter = v; renderList(); }, layer, { className: 'askx-filter' });
 
+  const hasRecent = () => all.some((p) => !p.required && Number(p.updatedAt) > 0);
   const inCategory = (p) => {
     if (state.category === 'favorites') return manager.isStarred(p.name);
+    if (state.category === 'recent') return !p.required && Number(p.updatedAt) >= Date.now() - RECENT_DAYS * DAY_MS;
     if (state.category === 'all') return true;
     return p.tags.includes(state.category);
   };
-  const visibleTabs = () => CATEGORIES.filter((c) => c.id === 'favorites' || c.id === 'all' || all.some((p) => p.tags.includes(c.id)));
+  const visibleTabs = () => CATEGORIES.filter((c) => c.id === 'favorites' || c.id === 'all' || (c.id === 'recent' ? hasRecent() : all.some((p) => p.tags.includes(c.id))));
 
   function renderTabs() {
+    if (state.category === 'recent' && !hasRecent()) state.category = 'all';
+    const prevScroll = tabs.scrollLeft;
     tabs.textContent = '';
+    let activeBtn = null;
     for (const c of visibleTabs()) {
-      tabs.appendChild(el(doc, 'button', {
+      const active = state.category === c.id;
+      const btn = el(doc, 'button', {
         type: 'button',
         role: 'tab',
-        class: `askx-plugins-tab${state.category === c.id ? ' askx-plugins-tab-active' : ''}`,
-        'aria-selected': String(state.category === c.id),
+        class: `askx-plugins-tab${active ? ' askx-plugins-tab-active' : ''}`,
+        'aria-selected': String(active),
         text: tr(c.label, doc),
         onclick: () => { state.category = c.id; renderTabs(); renderList(); }
-      }));
+      });
+      if (active) activeBtn = btn;
+      tabs.appendChild(btn);
     }
+    tabs.scrollLeft = prevScroll;
+    activeBtn?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 
   function renderList() {
@@ -108,8 +129,9 @@ function pluginsTab(doc, manager, layer) {
       && (!q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q) || tr(p.description, doc).toLowerCase().includes(q))
       && (state.filter === 'all' || (state.filter === 'enabled') === manager.isEnabled(p.name));
     const byPin = (a, b) => Number(manager.isPinned(b.name)) - Number(manager.isPinned(a.name));
-    const user = all.filter((p) => !p.required && match(p)).sort(byPin);
-    const required = all.filter((p) => p.required && match(p));
+    const byRecent = (a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    const user = all.filter((p) => !p.required && match(p)).sort(state.category === 'recent' ? byRecent : byPin);
+    const required = state.category === 'recent' ? [] : all.filter((p) => p.required && match(p));
     const card = (p) => pluginCard(doc, manager, p, (plugin) => openPluginDialog(doc, layer, plugin), renderList);
     list.textContent = '';
     if (user.length) list.appendChild(el(doc, 'div', { class: 'askx-grid' }, user.map(card)));
@@ -119,7 +141,13 @@ function pluginsTab(doc, manager, layer) {
     }
     fitList?.();
     if (!user.length && !required.length) {
-      const hint = tr(q ? '没有匹配的插件。' : state.category === 'favorites' ? '还没有收藏。点插件上的星标收藏到这里。' : '这个分类下没有插件。', doc);
+      const hint = tr(
+        q ? '没有匹配的插件。'
+          : state.category === 'favorites' ? '还没有收藏。点插件上的星标收藏到这里。'
+          : state.category === 'recent' ? `最近 ${RECENT_DAYS} 天没有更新的插件。`
+          : '这个分类下没有插件。',
+        doc
+      );
       list.appendChild(el(doc, 'p', { class: 'askx-empty', text: hint }));
     }
   }

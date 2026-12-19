@@ -10,7 +10,7 @@ export const METADATA = `// ==UserScript==
 // @name         ${NAME}
 // @namespace    0_V userscripts/Ask X
 // @version      ${VERSION}
-// @update-log   [${RELEASE}] v${VERSION} - Upgrade Ask X to Userscript++ site architecture (pinned UserscriptPP framework, sites/ask-x adapter + AskXCore plugin, settingsHost bridge, command palette integration, and full askx.settings.v2 preservation).
+// @update-log   [${RELEASE}] v${VERSION} - Settings UI polish & GG++ parity: single-line horizontal-scroll category tabs (wheel scroll, scrollIntoView, hidden scrollbar), add Recent (7-day) tab backed by build-time git timestamps, and fix overflow/truncation/clamping across modals, cards, popovers, and narrow viewports.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js

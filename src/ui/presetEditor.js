@@ -98,8 +98,8 @@ function iconPicker(doc, layer, value, onChange) {
     const box = trigger.getBoundingClientRect();
     const view = doc.defaultView;
     let top = box.bottom + 6;
-    if (top + pop.offsetHeight > view.innerHeight - 8) top = box.top - pop.offsetHeight - 6;
-    pop.style.left = `${Math.round(Math.min(box.left, view.innerWidth - pop.offsetWidth - 8))}px`;
+    if (top + pop.offsetHeight > view.innerHeight - 8) top = Math.max(8, box.top - pop.offsetHeight - 6);
+    pop.style.left = `${Math.round(Math.max(8, Math.min(box.left, view.innerWidth - pop.offsetWidth - 8)))}px`;
     pop.style.top = `${Math.round(top)}px`;
     trigger.setAttribute('aria-expanded', 'true');
   };
@@ -149,7 +149,7 @@ export function createPresetEditor(doc, settings, key, layer) {
           iconBox(doc, preset.icon, 'askx-prompt-icon').box,
           el(doc, 'span', { class: 'askx-prompt-text' }, [
             el(doc, 'span', { class: 'askx-prompt-name' }, [
-              el(doc, 'span', { text: preset.name }),
+              el(doc, 'span', { class: 'askx-prompt-name-text', text: preset.name }),
               preset.private ? badge(doc, tr('无痕', doc)) : null,
               preset.autoSend ? badge(doc, tr('自动发送', doc)) : null
             ]),

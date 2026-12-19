@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { METADATA, RELEASE, VERSION } from '../src/meta.js';
+import { collectPluginUpdatedMap } from './plugin-updated.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const OUTFILE = path.join(root, 'dist', 'Ask X.user.js');
@@ -60,6 +61,19 @@ try {
   }
   const nm = path.join(usppDir, 'node_modules');
   if (existsSync(nm)) symlinkSync(nm, path.join(tmp, 'node_modules'));
+
+  const pluginUpdated = collectPluginUpdatedMap(root);
+  const usppBuildPath = path.join(tmp, 'scripts', 'build.mjs');
+  const usppBuildSrc = readFileSync(usppBuildPath, 'utf8');
+  if (usppBuildSrc.includes('__USPP_VERSION__: JSON.stringify(cfg.version || VERSION),')) {
+    writeFileSync(
+      usppBuildPath,
+      usppBuildSrc.replace(
+        '__USPP_VERSION__: JSON.stringify(cfg.version || VERSION),',
+        `__USPP_VERSION__: JSON.stringify(cfg.version || VERSION),\n            __ASKX_PLUGIN_UPDATED__: JSON.stringify(${JSON.stringify(pluginUpdated)}),`
+      )
+    );
+  }
 
   const buildArgs = [
     path.join(tmp, 'scripts', 'build.mjs'),

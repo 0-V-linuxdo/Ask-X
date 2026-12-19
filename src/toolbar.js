@@ -118,9 +118,9 @@ export function createToolbar({ getButtons, onAsk, recentPrompts = () => [], win
     const anchorX = point ? point.x - w / 2 : rect.left;
     const anchorTop = point ? point.y - h - 10 : rect.top - h - 8;
     const anchorBottom = point ? point.y + 12 : rect.bottom + 8;
-    const left = Math.min(win.innerWidth - w - 8, Math.max(8, anchorX));
+    const left = Math.max(8, Math.min(win.innerWidth - w - 8, anchorX));
     let top = anchorTop;
-    if (top < 8) top = Math.min(win.innerHeight - h - 8, anchorBottom);
+    if (top < 8) top = Math.max(8, Math.min(win.innerHeight - h - 8, anchorBottom));
     bar.style.left = `${Math.round(left)}px`;
     bar.style.top = `${Math.round(top)}px`;
   }

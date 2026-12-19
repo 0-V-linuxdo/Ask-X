@@ -44,3 +44,21 @@ export const ALL_PLUGINS = [
   autoRetry, autoReconnect,
   toasts, menuCommands, noSuggestions, hideFollowUps, noVoiceMode, noGrokComLink, noLinkAccounts, noLinkPrompt, settings
 ];
+
+function readBuildPluginUpdated() {
+  try {
+    // eslint-disable-next-line no-undef
+    return typeof __ASKX_PLUGIN_UPDATED__ === 'object' && __ASKX_PLUGIN_UPDATED__ ? __ASKX_PLUGIN_UPDATED__ : null;
+  } catch {
+    return null;
+  }
+}
+
+const buildUpdated = readBuildPluginUpdated();
+if (buildUpdated) {
+  for (const plugin of ALL_PLUGINS) {
+    if (plugin.required) continue;
+    const ts = Number(buildUpdated[plugin.name]);
+    if (Number.isFinite(ts) && ts > 0) plugin.updatedAt = Math.max(Number(plugin.updatedAt) || 0, ts);
+  }
+}

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Ask X
 // @namespace    0_V userscripts/Ask X
-// @version      2.0.0
-// @update-log   [20261219] v2.0.0 - Upgrade Ask X to Userscript++ site architecture (pinned UserscriptPP framework, sites/ask-x adapter + AskXCore plugin, settingsHost bridge, command palette integration, and full askx.settings.v2 preservation).
+// @version      2.0.1
+// @update-log   [20261219] v2.0.1 - Settings UI polish & GG++ parity: single-line horizontal-scroll category tabs (wheel scroll, scrollIntoView, hidden scrollbar), add Recent (7-day) tab backed by build-time git timestamps, and fix overflow/truncation/clamping across modals, cards, popovers, and narrow viewports.
 // @description  Select text on X and ask Grok in the side drawer (Userscript++): opens a new chat by default, Private Chat, quick prompts, AutoRetry, AutoReconnect, and adaptive ZH/EN UI.
 // @author       0-V
 // @license      GPL-3.0-or-later
@@ -44,6 +44,9 @@
     for (var name in all)
       __defProp(target2, name, { get: all[name], enumerable: true });
   };
+
+  // <define:__ASKX_PLUGIN_UPDATED__>
+  var define_ASKX_PLUGIN_UPDATED_default = { AutoReconnect: 1797695021e3, AutoRetry: 1797695021e3, BetterLinks: 1797393975e3, CompleteToast: 1793982017e3, ComposerOpacity: 1797393631e3, CustomGreeting: 1797393631e3, DrawerHeight: 1797164733e3, FollowUp: 1797695021e3, GrokScrollbars: 1797164733e3, GrokState: 1797393975e3, HideFollowUps: 1797393631e3, Incognito: 1797695021e3, InputHistory: 1797695021e3, Markdown: 1792922553e3, MenuCommands: 1797695021e3, MessageNavigator: 1797695021e3, ModelChips: 1797695021e3, NewChat: 1792922553e3, NoGrokComLink: 1797393631e3, NoLinkAccounts: 1792922553e3, NoLinkPrompt: 1797393631e3, NoSideScroll: 1792922553e3, NoSuggestions: 1797393631e3, NoVoiceMode: 1792922553e3, PostGrok: 1797393631e3, PostTypography: 1797393631e3, QuickPrompts: 1797695021e3, QuoteFormat: 1792922553e3, ResponseNotification: 1797695021e3, StatusBadge: 1797695021e3, Toasts: 1797695021e3, UserQuotes: 1792922553e3 };
 
   // <define:__USPP_CHANGELOG__>
   var define_USPP_CHANGELOG_default = [];
@@ -906,10 +909,10 @@
   var Sn = hn;
   var gn = { useState: d2, useId: g2, useReducer: y2, useEffect: h3, useLayoutEffect: _2, useInsertionEffect: I2, useTransition: k3, useDeferredValue: w3, useSyncExternalStore: C3, startTransition: x3, useRef: A2, useImperativeHandle: F2, useMemo: T2, useCallback: q2, useContext: x2, useDebugValue: P2, version: "18.3.1", Children: L2, render: nn, hydrate: tn, unmountComponentAtNode: pn, createPortal: $2, createElement: k, createContext: X, createFactory: sn, cloneElement: mn, createRef: M, Fragment: S, isValidElement: hn, isElement: Sn, isFragment: vn, isMemo: dn, findDOMNode: yn, Component: C, PureComponent: M2, memo: N2, forwardRef: D3, flushSync: bn, unstable_batchedUpdates: _n, StrictMode: S, Suspense: P3, SuspenseList: B3, lazy: z3, __SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED: an };
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/gm-object.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/gm-object.js
   var GM_OBJECT = typeof GM !== "undefined" && GM && typeof GM === "object" ? GM : null;
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/env.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/env.js
   var W3 = typeof unsafeWindow !== "undefined" && unsafeWindow ? unsafeWindow : window;
   var GM2 = {
     get: typeof GM_getValue === "function" ? GM_getValue : null,
@@ -945,7 +948,7 @@
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "2.0.0" : "0.0.0";
+  var VERSION = true ? "2.0.1" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -958,7 +961,7 @@
   var INSTANCE_EXPR = `window[Symbol.for(${JSON.stringify(`uspp:${SCRIPT_ID}`)})]`;
   var API_VERSION = 1;
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/diag.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/diag.js
   var DIAG_KEY = `UserscriptPP:${SCRIPT_ID}:diag`;
   var cfg = {};
   if (false) {
@@ -997,7 +1000,7 @@
     }
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/logger.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/logger.js
   var COLORS = { log: "#a78bfa", info: "#38bdf8", warn: "#f59e0b", error: "#ef4444", debug: "#9ca3af" };
   var debugOn = false;
   function setDebugLogs(on3) {
@@ -1050,7 +1053,7 @@
     }
   };
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/match.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/match.js
   var reCache = /* @__PURE__ */ new Map();
   var globToRe = (s3, any) => s3.split("*").map((x4) => x4.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(any);
   function compile(pattern) {
@@ -1091,7 +1094,7 @@
     return (host2.includes("*") ? 0 : 1e4) + host2.replace(/\*/g, "").length * 10 + path.replace(/\*/g, "").length;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/sites.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/sites.js
   var logger = new Logger("Sites", "#5eead4");
   var GENERIC = Object.freeze({ id: "generic", name: "Generic", matches: [], generic: true });
   var registry = /* @__PURE__ */ new Map();
@@ -1162,7 +1165,7 @@
     return true;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/react.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/react.js
   var bundled = Object.freeze({
     name: "preact",
     site: false,
@@ -1332,6 +1335,7 @@
   var EN_STRINGS = {
     // Categories & Filters
     "收藏": "Favorites",
+    "最近": "Recent",
     "全部": "All",
     "输入框": "Composer",
     "外观": "Appearance",
@@ -1363,6 +1367,7 @@
     "Ask X 运行必需的插件": "Required for Ask X to run",
     "没有匹配的插件。": "No matching plugins.",
     "还没有收藏。点插件上的星标收藏到这里。": "No favorites yet. Click the star on a plugin to add it here.",
+    "最近 7 天没有更新的插件。": "No plugins updated in the last 7 days.",
     "这个分类下没有插件。": "No plugins in this category.",
     "开关功能，点调节图标设置插件。改动即时生效。": "Toggle features or click the sliders icon to configure. Changes take effect immediately.",
     "在 X 上划词问 Grok 小窗。每个功能都是一个插件，可单独开关和设置。": "Select text on X to ask Grok in the side drawer. Every feature is an independent plugin.",
@@ -1651,7 +1656,7 @@
   ICONS.pinFilled = ICONS.pin.replace('fill="none"', 'fill="currentColor"');
 
   // src/meta-info.js
-  var META = { name: "Ask X", version: "2.0.0", release: "20261219" };
+  var META = { name: "Ask X", version: "2.0.1", release: "20261219" };
 
   // src/ui/dom.js
   function el(doc, tag, attrs = {}, children = []) {
@@ -1721,9 +1726,9 @@
       const box = trigger.getBoundingClientRect();
       const view = doc.defaultView;
       menu.style.minWidth = `${Math.max(128, Math.round(box.width))}px`;
-      const left = Math.min(box.left, view.innerWidth - menu.offsetWidth - 8);
+      const left = Math.max(8, Math.min(box.left, view.innerWidth - menu.offsetWidth - 8));
       let top = box.bottom + 4;
-      if (top + menu.offsetHeight > view.innerHeight - 8) top = box.top - menu.offsetHeight - 4;
+      if (top + menu.offsetHeight > view.innerHeight - 8) top = Math.max(8, box.top - menu.offsetHeight - 4);
       menu.style.left = `${Math.round(left)}px`;
       menu.style.top = `${Math.round(top)}px`;
       trigger.setAttribute("aria-expanded", "true");
@@ -2233,8 +2238,8 @@
       const box = trigger.getBoundingClientRect();
       const view = doc.defaultView;
       let top = box.bottom + 6;
-      if (top + pop.offsetHeight > view.innerHeight - 8) top = box.top - pop.offsetHeight - 6;
-      pop.style.left = `${Math.round(Math.min(box.left, view.innerWidth - pop.offsetWidth - 8))}px`;
+      if (top + pop.offsetHeight > view.innerHeight - 8) top = Math.max(8, box.top - pop.offsetHeight - 6);
+      pop.style.left = `${Math.round(Math.max(8, Math.min(box.left, view.innerWidth - pop.offsetWidth - 8)))}px`;
       pop.style.top = `${Math.round(top)}px`;
       trigger.setAttribute("aria-expanded", "true");
     };
@@ -2284,7 +2289,7 @@
             iconBox(doc, preset.icon, "askx-prompt-icon").box,
             el(doc, "span", { class: "askx-prompt-text" }, [
               el(doc, "span", { class: "askx-prompt-name" }, [
-                el(doc, "span", { text: preset.name }),
+                el(doc, "span", { class: "askx-prompt-name-text", text: preset.name }),
                 preset.private ? badge(doc, tr("无痕", doc)) : null,
                 preset.autoSend ? badge(doc, tr("自动发送", doc)) : null
               ]),
@@ -2497,8 +2502,11 @@
   }
 
   // src/ui/settingsModal.js
+  var RECENT_DAYS = 7;
+  var DAY_MS = 864e5;
   var CATEGORIES = [
     { id: "favorites", label: "收藏" },
+    { id: "recent", label: "最近" },
     { id: "all", label: "全部" },
     { id: "composer", label: "输入框" },
     { id: "appearance", label: "外观" },
@@ -2571,6 +2579,13 @@
     };
     const root2 = el(doc, "div", { class: "askx-tab askx-plugins" });
     const tabs = el(doc, "div", { class: "askx-plugins-tabs", role: "tablist" });
+    tabs.addEventListener("wheel", (e3) => {
+      if (tabs.scrollWidth <= tabs.clientWidth) return;
+      if (Math.abs(e3.deltaY) > Math.abs(e3.deltaX)) {
+        tabs.scrollLeft += e3.deltaY;
+        e3.preventDefault();
+      }
+    }, { passive: false });
     const list2 = el(doc, "div", { class: "askx-plugins-list" });
     const search2 = el(doc, "input", { type: "text", class: "askx-input askx-search", placeholder: t3(`搜索 ${all.length} 个插件…`, `Search ${all.length} plugins…`, doc), "aria-label": tr("搜索插件", doc) });
     search2.addEventListener("input", () => {
@@ -2582,35 +2597,46 @@
       state4.filter = v3;
       renderList();
     }, layer, { className: "askx-filter" });
+    const hasRecent = () => all.some((p3) => !p3.required && Number(p3.updatedAt) > 0);
     const inCategory = (p3) => {
       if (state4.category === "favorites") return manager.isStarred(p3.name);
+      if (state4.category === "recent") return !p3.required && Number(p3.updatedAt) >= Date.now() - RECENT_DAYS * DAY_MS;
       if (state4.category === "all") return true;
       return p3.tags.includes(state4.category);
     };
-    const visibleTabs = () => CATEGORIES.filter((c3) => c3.id === "favorites" || c3.id === "all" || all.some((p3) => p3.tags.includes(c3.id)));
+    const visibleTabs = () => CATEGORIES.filter((c3) => c3.id === "favorites" || c3.id === "all" || (c3.id === "recent" ? hasRecent() : all.some((p3) => p3.tags.includes(c3.id))));
     function renderTabs() {
+      if (state4.category === "recent" && !hasRecent()) state4.category = "all";
+      const prevScroll = tabs.scrollLeft;
       tabs.textContent = "";
+      let activeBtn = null;
       for (const c3 of visibleTabs()) {
-        tabs.appendChild(el(doc, "button", {
+        const active2 = state4.category === c3.id;
+        const btn = el(doc, "button", {
           type: "button",
           role: "tab",
-          class: `askx-plugins-tab${state4.category === c3.id ? " askx-plugins-tab-active" : ""}`,
-          "aria-selected": String(state4.category === c3.id),
+          class: `askx-plugins-tab${active2 ? " askx-plugins-tab-active" : ""}`,
+          "aria-selected": String(active2),
           text: tr(c3.label, doc),
           onclick: () => {
             state4.category = c3.id;
             renderTabs();
             renderList();
           }
-        }));
+        });
+        if (active2) activeBtn = btn;
+        tabs.appendChild(btn);
       }
+      tabs.scrollLeft = prevScroll;
+      activeBtn?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
     function renderList() {
       const q4 = state4.search.trim().toLowerCase();
       const match = (p3) => inCategory(p3) && (!q4 || p3.name.toLowerCase().includes(q4) || p3.description.toLowerCase().includes(q4) || tr(p3.description, doc).toLowerCase().includes(q4)) && (state4.filter === "all" || state4.filter === "enabled" === manager.isEnabled(p3.name));
       const byPin = (a3, b3) => Number(manager.isPinned(b3.name)) - Number(manager.isPinned(a3.name));
-      const user = all.filter((p3) => !p3.required && match(p3)).sort(byPin);
-      const required = all.filter((p3) => p3.required && match(p3));
+      const byRecent = (a3, b3) => (Number(b3.updatedAt) || 0) - (Number(a3.updatedAt) || 0) || a3.name.localeCompare(b3.name, void 0, { sensitivity: "base" });
+      const user = all.filter((p3) => !p3.required && match(p3)).sort(state4.category === "recent" ? byRecent : byPin);
+      const required = state4.category === "recent" ? [] : all.filter((p3) => p3.required && match(p3));
       const card = (p3) => pluginCard(doc, manager, p3, (plugin) => openPluginDialog(doc, layer, plugin), renderList);
       list2.textContent = "";
       if (user.length) list2.appendChild(el(doc, "div", { class: "askx-grid" }, user.map(card)));
@@ -2620,7 +2646,10 @@
       }
       fitList?.();
       if (!user.length && !required.length) {
-        const hint = tr(q4 ? "没有匹配的插件。" : state4.category === "favorites" ? "还没有收藏。点插件上的星标收藏到这里。" : "这个分类下没有插件。", doc);
+        const hint = tr(
+          q4 ? "没有匹配的插件。" : state4.category === "favorites" ? "还没有收藏。点插件上的星标收藏到这里。" : state4.category === "recent" ? `最近 ${RECENT_DAYS} 天没有更新的插件。` : "这个分类下没有插件。",
+          doc
+        );
         list2.appendChild(el(doc, "p", { class: "askx-empty", text: hint }));
       }
     }
@@ -3500,7 +3529,7 @@ ${PAD}` : "";
 .${MENU} {
   --askx-bg: #000; --askx-fg: #e7e9ea; --askx-muted: #71767b; --askx-hover: rgba(231, 233, 234, 0.1);
   --askx-shadow: 0 0 15px rgba(255, 255, 255, 0.2), 0 0 3px 1px rgba(255, 255, 255, 0.15);
-  position: fixed; z-index: 2147483647; display: flex; flex-direction: column; min-width: 160px; max-width: 320px;
+  position: fixed; z-index: 2147483647; display: flex; flex-direction: column; min-width: 160px; max-width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; overflow-x: hidden;
   padding: 4px; border-radius: 12px; color: var(--askx-fg); background: var(--askx-bg); box-shadow: var(--askx-shadow);
   font: 400 14px/20px TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; user-select: none;
 }
@@ -3609,9 +3638,9 @@ ${PAD}` : "";
       const anchorX = point ? point.x - w4 / 2 : rect.left;
       const anchorTop = point ? point.y - h4 - 10 : rect.top - h4 - 8;
       const anchorBottom = point ? point.y + 12 : rect.bottom + 8;
-      const left = Math.min(win.innerWidth - w4 - 8, Math.max(8, anchorX));
+      const left = Math.max(8, Math.min(win.innerWidth - w4 - 8, anchorX));
       let top = anchorTop;
-      if (top < 8) top = Math.min(win.innerHeight - h4 - 8, anchorBottom);
+      if (top < 8) top = Math.max(8, Math.min(win.innerHeight - h4 - 8, anchorBottom));
       bar2.style.left = `${Math.round(left)}px`;
       bar2.style.top = `${Math.round(top)}px`;
     }
@@ -8226,6 +8255,21 @@ ${prompt}` : "{url}";
     noLinkPrompt_default,
     settings_default
   ];
+  function readBuildPluginUpdated() {
+    try {
+      return typeof define_ASKX_PLUGIN_UPDATED_default === "object" && define_ASKX_PLUGIN_UPDATED_default ? define_ASKX_PLUGIN_UPDATED_default : null;
+    } catch {
+      return null;
+    }
+  }
+  var buildUpdated = readBuildPluginUpdated();
+  if (buildUpdated) {
+    for (const plugin of ALL_PLUGINS) {
+      if (plugin.required) continue;
+      const ts = Number(buildUpdated[plugin.name]);
+      if (Number.isFinite(ts) && ts > 0) plugin.updatedAt = Math.max(Number(plugin.updatedAt) || 0, ts);
+    }
+  }
 
   // src/styles.js
   var STYLE_ID23 = "askx-styles";
@@ -8607,9 +8651,21 @@ ${prompt}` : "{url}";
 .askx-tab-title { margin: 0; font-size: 15px; line-height: 24px; font-weight: 550; }
 .askx-tab-info { display: inline-flex; color: var(--askx-d-muted); }
 .askx-tab-info svg { width: 16px; height: 16px; }
-.askx-plugins-tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--askx-d-line); }
+.askx-plugins-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--askx-d-line);
+}
 .askx-plugins-tab {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   height: 32px;
   padding: 0 10px;
   border: 0;
@@ -8618,6 +8674,7 @@ ${prompt}` : "{url}";
   background: transparent;
   font-size: 13px !important;
   font-weight: 500 !important;
+  white-space: nowrap;
   cursor: pointer;
 }
 .askx-plugins-tab:hover { color: var(--askx-d-fg) !important; }
@@ -8626,12 +8683,12 @@ ${prompt}` : "{url}";
   content: "";
   position: absolute;
   inset-inline: 8px;
-  bottom: -1px;
+  bottom: 0;
   height: 2px;
   border-radius: 1px;
   background: var(--askx-d-fg);
 }
-.askx-search-bar { display: flex; align-items: center; gap: 12px; }
+.askx-search-bar { display: flex; flex-wrap: nowrap; flex-shrink: 0; align-items: center; gap: 12px; }
 .askx-search { flex: 1; min-width: 0; background: transparent; border-color: var(--askx-d-line); }
 .askx-filter { width: 120px; }
 .askx-plugins-list {
@@ -8643,10 +8700,11 @@ ${prompt}` : "{url}";
   margin-inline: -20px;
   padding: 0 20px 20px;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-.askx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.askx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .askx-empty { margin: 0; padding: 32px 0; color: var(--askx-d-muted); font-size: 14px; text-align: center; }
 .askx-card {
   display: flex;
@@ -8873,6 +8931,39 @@ ${prompt}` : "{url}";
 .askx-input.askx-input-error { border-color: var(--askx-d-danger); }
 .askx-icon-error { margin: 0; color: var(--askx-d-danger); font-size: 12px; line-height: 16px; }
 .askx-icon-error[hidden] { display: none; }
+
+/* Overflow, truncation, horizontal-scroll & narrow-viewport polish */
+.askx-layer .askx-plugins-tabs { scrollbar-width: none; }
+.askx-layer .askx-plugins-tabs::-webkit-scrollbar { display: none; }
+.askx-bar { max-width: calc(100vw - 16px); flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.askx-bar::-webkit-scrollbar { display: none; }
+.askx-btn { flex-shrink: 0; white-space: nowrap; }
+.askx-btn-icon { flex: none; }
+.askx-toast, .askx-toast-detail, .askx-card-desc, .askx-dialog-title, .askx-dialog-desc, .askx-paragraph, .askx-label-title, .askx-label-desc { overflow-wrap: anywhere; }
+.askx-tab-header, .askx-card-head, .askx-card-footer, .askx-card-author, .askx-row, .askx-input, .askx-field, .askx-prompt-row, .askx-prompt-name { min-width: 0; }
+.askx-tab-title, .askx-nav-group, .askx-nav-item span, .askx-select-value, .askx-select-item, .askx-prompt-name-text, .askx-icon-trigger-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.askx-tab-info, .askx-nav-item svg, .askx-select-chevron, .askx-button svg, .askx-back svg { flex: none; }
+.askx-nav-item { flex-shrink: 0; white-space: nowrap; overflow: hidden; }
+.askx-dialog-header, .askx-field { flex: none; }
+.askx-settings { flex: 1 1 auto; min-height: 0; }
+.askx-settings-list { overflow-y: auto; overflow-x: hidden; }
+.askx-select { max-width: 100%; min-width: 0; }
+.askx-select-content { max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; overflow-x: hidden; }
+.askx-button { white-space: nowrap; flex-shrink: 0; }
+.askx-dialog-footer { flex: none; flex-wrap: wrap; }
+.askx-about-actions, .askx-form-actions { flex-wrap: wrap; }
+.askx-prompt-row, .askx-prompt-name { overflow: hidden; }
+.askx-badge { flex-shrink: 0; white-space: nowrap; }
+.askx-back { white-space: nowrap; max-width: 100%; }
+.askx-icon-trigger { max-width: 100%; min-width: 0; }
+.askx-icon-pop { max-width: calc(100vw - 16px); }
+@media (width <= 720px) {
+  .askx-settings-dialog { flex-direction: column; }
+  .askx-nav { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 12px; border-right: 0; border-bottom: 1px solid var(--askx-d-line); }
+  .askx-layer .askx-nav { scrollbar-width: none; }
+  .askx-layer .askx-nav::-webkit-scrollbar { display: none; }
+  .askx-nav-group { display: none; }
+}
 `;
   function injectStyles(doc = document) {
     if (doc.getElementById(STYLE_ID23)) return;
@@ -8977,7 +9068,7 @@ ${prompt}` : "{url}";
   // uspp:plugins
   var plugins_default = [];
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/utils.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/utils.js
   var sleep3 = (ms) => new Promise((r3) => setTimeout(r3, ms));
   function debounce(fn2, ms = 100) {
     let t4;
@@ -9045,7 +9136,7 @@ ${prompt}` : "{url}";
     }
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/lazy.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/lazy.js
   function makeLazy(factory, attempts2 = 5) {
     let tries = 0, cache2;
     return () => {
@@ -9109,7 +9200,7 @@ ${prompt}` : "{url}";
     });
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/events.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/events.js
   var logger2 = new Logger("Events", "#fde68a");
   var handlers2 = /* @__PURE__ */ new Map();
   var Events = Object.freeze({
@@ -9148,7 +9239,7 @@ ${prompt}` : "{url}";
     }
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/settings.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/settings.js
   var logger3 = new Logger("Settings", "#86efac");
   var STORAGE_KEY2 = "UserscriptPPSettings";
   var SITE_STORAGE_KEY = `UserscriptPP:${SCRIPT_ID}:settings`;
@@ -10315,7 +10406,7 @@ ${prompt}` : "{url}";
     }
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/net.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/net.js
   var CONNECT = typeof define_USPP_CONNECT_default !== "undefined" ? define_USPP_CONNECT_default : ["*"];
   var allowedHosts = () => CONNECT.slice();
   function hostAllowed(host2, list2 = CONNECT) {
@@ -10401,7 +10492,7 @@ ${prompt}` : "{url}";
     });
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/bridge.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/bridge.js
   var allowed = /* @__PURE__ */ new Map();
   var resolvers = /* @__PURE__ */ new Map();
   var pluginResolver = () => null;
@@ -10498,7 +10589,7 @@ ${prompt}` : "{url}";
     Object.defineProperty(W4, INSTANCE_KEY, { value: bridge, writable: false, configurable: true, enumerable: false });
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/patches.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/patches.js
   var logger4 = new Logger("Patcher", "#c4b5fd");
   var IDENT = "(?:[A-Za-z_$][\\w$]*)";
   function expandIdent(source) {
@@ -10743,7 +10834,7 @@ ${prompt}` : "{url}";
     return { code, applied: [...appliedPlugins], results, mismatches };
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/turbopack.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/turbopack.js
   var logger5 = new Logger("Turbopack", "#93c5fd");
   var fnToString = Function.prototype.toString;
   var META3 = Symbol.for("uspp.ask-x.factory");
@@ -11550,7 +11641,7 @@ ${orphaned.join("\n")}`);
     tick2();
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/styles.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/styles.js
   var logger6 = new Logger("Styles", "#f9a8d4");
   var styles = /* @__PURE__ */ new Map();
   var container = null;
@@ -11730,7 +11821,7 @@ ${orphaned.join("\n")}`);
     return true;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/finders.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/finders.js
   var logger7 = new Logger("Finders", "#67e8f9");
   var fnToString2 = Function.prototype.toString;
   var REACT_MEMO = Symbol.for("react.memo");
@@ -12254,7 +12345,7 @@ ${orphaned.join("\n")}`);
     return reactCache;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/dom.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/dom.js
   var logger8 = new Logger("DOM", "#a7f3d0");
   var subs = /* @__PURE__ */ new Set();
   var mo = null;
@@ -12424,7 +12515,7 @@ ${orphaned.join("\n")}`);
     if (mo) collect2(mo.takeRecords());
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/route.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/route.js
   var installed2 = false;
   var last2 = null;
   var parser = null;
@@ -12475,7 +12566,7 @@ ${orphaned.join("\n")}`);
     return subscribe(Events.ROUTE_CHANGE, fn2);
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/network.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/network.js
   var logger9 = new Logger("Network", "#c4b5fd");
   var reqSubs = /* @__PURE__ */ new Set();
   var resSubs = /* @__PURE__ */ new Set();
@@ -12874,7 +12965,7 @@ ${orphaned.join("\n")}`);
     return () => esSubs.delete(s3);
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/jsxhook.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/jsxhook.js
   var logger10 = new Logger("RenderHook", "#fca5a5");
   var hooks = /* @__PURE__ */ new Map();
   var stringHooks = /* @__PURE__ */ new Map();
@@ -12967,7 +13058,7 @@ ${orphaned.join("\n")}`);
     return treeHas(node2.props?.children, test2, depth - 1);
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/slots.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/slots.js
   var logger11 = new Logger("Slots", "#fdba74");
   var slots = /* @__PURE__ */ new Map();
   var listeners2 = /* @__PURE__ */ new Map();
@@ -13019,7 +13110,7 @@ ${orphaned.join("\n")}`);
   }
   var isPatchOnly = (def) => typeof def.patch === "function" && def.label == null && def.render == null;
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/patcher.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/patcher.js
   var logger12 = new Logger("Patcher", "#f9a8d4");
   var records = /* @__PURE__ */ new WeakMap();
   var safe = (label3, fn2) => {
@@ -13132,7 +13223,7 @@ ${orphaned.join("\n")}`);
   }
   var isPatched = (obj, name) => !!records.get(obj)?.get(name)?.hooks.length;
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/datastore.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/datastore.js
   var logger13 = new Logger("DataStore", "#99f6e4");
   var DATA_DB = `UserscriptPP:${SCRIPT_ID}:data`;
   var STORE = "kv";
@@ -13309,7 +13400,7 @@ ${orphaned.join("\n")}`);
     }
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/plugin-errors.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/plugin-errors.js
   var logger14 = new Logger("Plugins", "#a7f3d0");
   var stats = /* @__PURE__ */ new Map();
   var listeners3 = /* @__PURE__ */ new Set();
@@ -13404,7 +13495,7 @@ ${orphaned.join("\n")}`);
     }
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/scope.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/scope.js
   var logger15 = new Logger("Scope", "#a5b4fc");
   var scopes = /* @__PURE__ */ new Map();
   var current3 = null;
@@ -13625,7 +13716,7 @@ ${orphaned.join("\n")}`);
     return once;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/commands.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/commands.js
   var logger16 = new Logger("Commands", "#bef264");
   var commands = /* @__PURE__ */ new Map();
   var listeners4 = /* @__PURE__ */ new Set();
@@ -13745,7 +13836,7 @@ ${orphaned.join("\n")}`);
     }, true);
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/interceptors.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/interceptors.js
   var logger17 = new Logger("Interceptors", "#fca5a5");
   var chains = /* @__PURE__ */ new Map();
   var declared = /* @__PURE__ */ new Set();
@@ -13794,7 +13885,7 @@ ${orphaned.join("\n")}`);
     return { value: cur, cancelled: false, by: null };
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/settings-pages.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/settings-pages.js
   var pages = /* @__PURE__ */ new Map();
   var listeners5 = /* @__PURE__ */ new Set();
   var emit5 = () => {
@@ -13824,7 +13915,7 @@ ${orphaned.join("\n")}`);
   }
   var getRegisteredPages = () => [...pages.values()].sort((a3, b3) => (a3.order ?? 0) - (b3.order ?? 0));
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/safemode.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/safemode.js
   var logger18 = new Logger("SafeMode", "#fca5a5");
   var LEGACY_BOOT_KEY = "UserscriptPPBoot";
   var BOOT_KEY2 = `UserscriptPPBoot:${SCRIPT_ID}`;
@@ -13940,7 +14031,7 @@ ${orphaned.join("\n")}`);
     W3.location.reload();
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/plugins.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/plugins.js
   var perfNow = () => typeof performance !== "undefined" ? performance.now() : Date.now();
   var logger19 = new Logger("PluginManager", "#a5b4fc");
   var StartAt = Object.freeze({
@@ -14673,21 +14764,21 @@ ${orphaned.join("\n")}`);
     const known = Settings.plugins.Settings?.knownPlugins;
     if (known && known[def.name] == null) {
       const now2 = Date.now();
-      known[def.name] = now2 - now2 % DAY_MS;
+      known[def.name] = now2 - now2 % DAY_MS2;
     }
     reconcile([def.name]);
     return true;
   }
   var STALE_MS2 = 90 * 24 * 60 * 60 * 1e3;
-  var DAY_MS = 24 * 60 * 60 * 1e3;
+  var DAY_MS2 = 24 * 60 * 60 * 1e3;
   function cleanStaleSettings(now2 = Date.now()) {
     const sys4 = Settings.plugins.Settings;
     if (!PlainSettings.plugins.Settings?.pluginsLastSeen || typeof PlainSettings.plugins.Settings.pluginsLastSeen !== "object") sys4.pluginsLastSeen = {};
     const seen2 = sys4.pluginsLastSeen;
     const plain = PlainSettings.plugins.Settings.pluginsLastSeen;
     const present = (name) => !!plugins[name] || otherSites.has(name);
-    const today = now2 - now2 % DAY_MS;
-    for (const name of Object.keys(plugins)) if (!(now2 - (plain[name] || 0) < DAY_MS)) seen2[name] = today;
+    const today = now2 - now2 % DAY_MS2;
+    for (const name of Object.keys(plugins)) if (!(now2 - (plain[name] || 0) < DAY_MS2)) seen2[name] = today;
     const keep = /* @__PURE__ */ new Set([...Object.keys(plugins), ...otherSites]);
     for (const name of Object.keys(PlainSettings.plugins)) {
       if (present(name)) continue;
@@ -14703,7 +14794,7 @@ ${orphaned.join("\n")}`);
       }
       delete Settings.plugins[name];
       delete seen2[name];
-      logger19.info(`插件 ${name} 已 ${Math.round((now2 - at) / DAY_MS)} 天没出现,删除它的设置和数据`);
+      logger19.info(`插件 ${name} 已 ${Math.round((now2 - at) / DAY_MS2)} 天没出现,删除它的设置和数据`);
     }
     for (const name of Object.keys(plain)) if (!present(name) && now2 - plain[name] < STALE_MS2) keep.add(name);
     return [...keep];
@@ -14714,7 +14805,7 @@ ${orphaned.join("\n")}`);
     if (!PlainSettings.plugins.Settings.knownPlugins || typeof PlainSettings.plugins.Settings.knownPlugins !== "object") s3.knownPlugins = {};
     const known = s3.knownPlugins;
     const now2 = Date.now();
-    const today = now2 - now2 % DAY_MS;
+    const today = now2 - now2 % DAY_MS2;
     for (const name of Object.keys(plugins)) if (known[name] == null) known[name] = today;
   }
   function enforceDependencies() {
@@ -14759,7 +14850,7 @@ ${orphaned.join("\n")}`);
     return true;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/backup.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/backup.js
   var logger20 = new Logger("Backup", "#93c5fd");
   var BACKUP_FORMAT = "userscript-pp-settings";
   var clone3 = (v3) => parseStored(serialize(v3)) ?? JSON.parse(serialize(v3));
@@ -15008,7 +15099,7 @@ ${orphaned.join("\n")}`);
     });
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/themes.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/themes.js
   var CONNECT2 = allowedHosts();
   var logger21 = new Logger("Themes", "#fcd34d");
   var cssCache = /* @__PURE__ */ new Map();
@@ -15292,7 +15383,7 @@ ${orphaned.join("\n")}`);
     else disableStyle(QUICK_CSS);
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/menu.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/menu.js
   var logger22 = new Logger("Menu", "#fcd34d");
   var registered = /* @__PURE__ */ new Map();
   function sync3() {
@@ -15343,7 +15434,7 @@ ${orphaned.join("\n")}`);
     sync3();
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/fiber.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/fiber.js
   function getFiber(el2) {
     if (!el2) return null;
     for (const k4 of Object.keys(el2)) {
@@ -15370,7 +15461,7 @@ ${orphaned.join("\n")}`);
     return f3 ? f3.memoizedProps : null;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/components.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/components.js
   var components_exports = {};
   __export(components_exports, {
     Button: () => Button,
@@ -15385,7 +15476,7 @@ ${orphaned.join("\n")}`);
     Tooltip: () => Tooltip
   });
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/highlight.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/highlight.js
   var esc = (s3) => s3.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   var span = (k4, t4) => `<span class="uspp-ask-x-hl-${k4}">${esc(t4)}</span>`;
   var TOKEN = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|@[\w-]+|#[\da-fA-F]{3,8}\b|-?(?:\d+\.?\d*|\.\d+)(?:%|[a-zA-Z]+)?|!important\b|--[\w-]+|[\w-]+|[{}:;,()]/g;
@@ -15433,7 +15524,7 @@ ${orphaned.join("\n")}`);
     return out;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/components.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/components.js
   function withFallback(nativeRender, fallbackRender, label3) {
     return (props) => {
       const fb = fallbackRender(props);
@@ -15593,7 +15684,7 @@ ${orphaned.join("\n")}`);
     );
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/kit.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/kit.js
   var kit_exports = {};
   __export(kit_exports, {
     ColorSettingRow: () => ColorSettingRow,
@@ -15756,7 +15847,7 @@ ${orphaned.join("\n")}`);
     return [busy4, run];
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/stores.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/stores.js
   function createExternalStore() {
     const listeners11 = /* @__PURE__ */ new Set();
     let version2 = 0;
@@ -15817,7 +15908,7 @@ ${orphaned.join("\n")}`);
     };
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/icons.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/icons.js
   var icons_exports = {};
   __export(icons_exports, {
     ArchiveIcon: () => ArchiveIcon,
@@ -15894,7 +15985,7 @@ ${orphaned.join("\n")}`);
   var BellIcon = svg3(["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.9 1.9 0 0 0 3.4 0"]);
   var SearchIcon = svg3(["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z", "M21 21l-4.3-4.3"]);
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/theme.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/theme.js
   function luminance(color) {
     const m3 = /rgba?\(([^)]+)\)/.exec(color || "");
     if (!m3) return null;
@@ -15954,7 +16045,7 @@ ${orphaned.join("\n")}`);
     }, { once: true });
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/root.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/root.js
   var logger23 = new Logger("UI", "#fbcfe8");
   var root = null;
   var host = null;
@@ -16024,7 +16115,7 @@ ${orphaned.join("\n")}`);
     return a3;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/modal.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/modal.js
   var logger24 = new Logger("Modal", "#fbcfe8");
   var modals = [];
   var listeners8 = /* @__PURE__ */ new Set();
@@ -16190,7 +16281,7 @@ ${orphaned.join("\n")}`);
     });
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/toast.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/toast.js
   var logger25 = new Logger("Toast", "#fbcfe8");
   var ToastType = Object.freeze({
     MESSAGE: "MESSAGE",
@@ -16309,7 +16400,7 @@ ${orphaned.join("\n")}`);
     return t4;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/floating.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/floating.js
   var subscribe5 = (fn2) => {
     const off4 = onSlotChange("floating", fn2);
     SettingsStore.addChangeListener("plugins.Settings.floatingPosition", fn2);
@@ -16359,7 +16450,7 @@ ${orphaned.join("\n")}`);
     tryMount();
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/styles.css.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/styles.css.js
   var LIGHT = `--uspp-ask-x-surface-base:#fff;--uspp-ask-x-surface-l1:#fff;--uspp-ask-x-surface-l2:#f4f4f5;--uspp-ask-x-surface-l3:#d4d4d8;--uspp-ask-x-fg-primary:#111;--uspp-ask-x-fg-secondary:#5f5f66;--uspp-ask-x-fg-tertiary:#8a8a93;--uspp-ask-x-fg-danger:#e5484d;--uspp-ask-x-border-l1:rgb(0 0 0 / .1);--uspp-ask-x-border-l2:rgb(0 0 0 / .16);--uspp-ask-x-ring:#888;--uspp-ask-x-button-ghost-hover:rgb(0 0 0 / .06);`;
   var DARK = `--uspp-ask-x-surface-base:#151517;--uspp-ask-x-surface-l1:#1c1c1f;--uspp-ask-x-surface-l2:#26262a;--uspp-ask-x-surface-l3:#3f3f46;--uspp-ask-x-fg-primary:#f4f4f5;--uspp-ask-x-fg-secondary:#a1a1aa;--uspp-ask-x-fg-tertiary:#71717a;--uspp-ask-x-fg-danger:#f06a6e;--uspp-ask-x-border-l1:rgb(255 255 255 / .1);--uspp-ask-x-border-l2:rgb(255 255 255 / .16);--uspp-ask-x-ring:#a1a1aa;--uspp-ask-x-button-ghost-hover:rgb(255 255 255 / .08);`;
   var UI_CSS = `
@@ -16571,7 +16662,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
 }
 `;
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/diagnostics.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/diagnostics.js
   var patchSummary = () => null;
   function setPatchSummary(fn2) {
     patchSummary = fn2;
@@ -16662,7 +16753,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     return { url, copied: true, truncated: true };
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/Palette.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/Palette.js
   var PALETTE_KEY = "uspp-ask-x-palette";
   var openPluginFn = () => {
   };
@@ -16757,7 +16848,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
   }
   var closePalette = () => closeModal(PALETTE_KEY);
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/notify.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/notify.js
   var logger26 = new Logger("Notify", "#fbcfe8");
   var MAX_HISTORY = 50;
   var MAX_SHOWN = 4;
@@ -16854,7 +16945,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
   }
   addLayer("notify", NotifyHost);
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/updater.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/updater.js
   var logger27 = new Logger("Updater", "#fda4af");
   var UPDATE_INFO = typeof define_USPP_UPDATE_default !== "undefined" ? define_USPP_UPDATE_default : null;
   var CHANGELOG = typeof define_USPP_CHANGELOG_default !== "undefined" ? define_USPP_CHANGELOG_default : [];
@@ -16973,7 +17064,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     return res;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/UpdatesTab.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/UpdatesTab.js
   var when = (t4) => t4 ? new Date(t4).toLocaleString() : "never";
   function ChangelogList({ entries: entries3 = CHANGELOG, current: current4 = VERSION }) {
     if (!entries3.length) return h("div", { className: "uspp-ask-x-empty" }, "No changelog in this build.");
@@ -17039,7 +17130,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     );
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/BackupTab.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/BackupTab.js
   var list = (names) => names.length > 6 ? `${names.slice(0, 6).join(", ")} and ${names.length - 6} more` : names.join(", ");
   var invalidText = (inv) => inv.map((x4) => x4.key === "*" ? x4.plugin : `${x4.plugin}.${x4.key} (${x4.reason})`);
   var reloadList = () => [...pendingReload].join(", ") || "Some plugins";
@@ -17157,7 +17248,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     );
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/index.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/index.js
   var NAME = "Settings";
   var MENU_COMMAND_ID = "uspp-ask-x-settings";
   var MENU_SEARCH_ID = "uspp-ask-x-search";
@@ -17294,7 +17385,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     }
   });
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/PluginPreview.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/PluginPreview.js
   var SLOT_LABELS = {
     toolbar: "Toolbar button",
     menuCommand: "Script menu command",
@@ -17413,7 +17504,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     );
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/PluginModal.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/PluginModal.js
   function usePluginSettings(name) {
     const force = useForceUpdate();
     useEffect(() => {
@@ -17601,7 +17692,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     );
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/toggle.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/toggle.js
   var userDependents = (name) => dependentsOf(name).filter((n2) => !isEnabledAsDependency(n2));
   async function turnOffPlugin(name, onToggled = () => {
   }) {
@@ -17615,7 +17706,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     return true;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/BaseCard.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/BaseCard.js
   function BaseCard({ className, attrs, name, icon: icon2, badges, description, controls, footer }) {
     return h(
       "div",
@@ -17642,11 +17733,11 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     );
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/site-label.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/site-label.js
   var siteLabel = () => isGeneric() ? location.hostname || "this site" : getSite().name;
   var pluginSiteLabel = (p3) => p3.site === "*" ? "All sites" : getSiteById(p3.site)?.name ?? p3.site;
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/shared.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/shared.js
   var TAB_IDS = { plugins: "uspp_ask_x_plugins_tab", themes: "uspp_ask_x_themes_tab", quickCss: "uspp_ask_x_quickcss_tab", backup: "uspp_ask_x_backup_tab", keybinds: "uspp_ask_x_keybinds_tab", notifications: "uspp_ask_x_notifications_tab", updates: "uspp_ask_x_updates_tab" };
   var sys3 = () => Settings.plugins.Settings;
   var sysPlain = () => PlainSettings.plugins.Settings ??= {};
@@ -17655,7 +17746,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     return Array.isArray(v3) ? v3.slice() : [];
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/PluginsTab.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/PluginsTab.js
   var SLOW_START_MS = 10;
   var TAGS = [
     ["composer", "Composer"],
@@ -17951,7 +18042,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     );
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/ThemesTab.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/ThemesTab.js
   function OnlineThemeModal({ onClose }) {
     const [url, setUrl] = useState("");
     const [busy4, setBusy] = useState(false);
@@ -18098,7 +18189,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     );
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/QuickCssTab.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/QuickCssTab.js
   function QuickCssTab() {
     const force = useForceUpdate();
     useEffect(() => {
@@ -18119,7 +18210,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     );
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/KeybindsTab.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/KeybindsTab.js
   var subKeybinds = (fn2) => {
     const offs = [subscribeCommands(fn2)];
     const l3 = () => fn2();
@@ -18170,7 +18261,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     );
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/NotificationsTab.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/NotificationsTab.js
   var time = (t4) => new Date(t4).toLocaleTimeString();
   function NotificationsTab() {
     useSubscription(subscribeNotifications);
@@ -18209,7 +18300,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     );
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/pages.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/pages.js
   var page = (C4, label3) => {
     const P4 = () => h(ErrorBoundary, { fallback: h("div", { className: "uspp-ask-x-page uspp-ask-x-error" }, `${label3} failed to render.`) }, h(C4));
     P4.displayName = `Uspp${label3.replace(/\s/g, "")}Page`;
@@ -18238,7 +18329,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
   var getSettingsPages = () => [...BUILTIN_PAGES, ...getRegisteredPages().map(customPage)];
   var pageByKey = (key) => getSettingsPages().find((p3) => p3.key === key || p3.id === key) || BUILTIN_PAGES[0];
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/SettingsPanel.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/SettingsPanel.js
   var PANEL_KEY = "uspp-ask-x-settings-panel";
   function SettingsPanel({ tab, onClose }) {
     useSubscription(subscribeSettingsPages);
@@ -18272,7 +18363,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
   }
   var closeSettingsPanel = () => closeModal(PANEL_KEY);
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/ui/slot-render.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/ui/slot-render.js
   var logger28 = new Logger("SlotRender", "#fdba74");
   function DefaultButton({ def, ctx: ctx2 }) {
     const Icon = def.icon;
@@ -18362,7 +18453,7 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     return { update: x4.update, unmount: x4.unmount };
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/settings/FailedPlugins.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/settings/FailedPlugins.js
   var failedPlugins = () => Object.values(plugins).filter((p3) => isPluginEnabled(p3.name) && !p3.started && p3.startError);
   async function promptReload() {
     if (!pendingReload.size) return;
@@ -18410,10 +18501,10 @@ uspp-ask-x-root > *, .uspp-ask-x-shadow-mount > * { pointer-events: auto; }
     return list2.length;
   }
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/lib/webpack.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/lib/webpack.js
   var fnToString3 = Function.prototype.toString;
 
-  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-bM1HCR/core/index.js
+  // ../../../../../../private/var/folders/f5/13dry0vs60j7qgw6g88_14tr0000gn/T/askx-uspp-PxxZDl/core/index.js
   var adoptItem = (def) => def && typeof def === "object" ? { ...def, ...Object.fromEntries(["onClick", "onSelect", "render", "patch"].filter((k4) => typeof def[k4] === "function" && !(def[k4].prototype && def[k4].prototype.isReactComponent)).map((k4) => [k4, adopt(def[k4])])) } : def;
   var adoptHooks = (hooks2) => hooks2 && typeof hooks2 === "object" ? Object.fromEntries(Object.entries(hooks2).map(([k4, v3]) => [k4, k4 === "instead" ? adopt(v3, (args, next) => next(...args)) : adopt(v3)])) : hooks2;
   var logger29 = new Logger("Core", "#c4b5fd");
