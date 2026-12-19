@@ -9,6 +9,7 @@ import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.j
 import { app } from '../app.js';
 import { grokRoots, messageList } from '../grok.js';
 import { watchGrok } from '../grokScope.js';
+import { tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { showToast } from './toasts.js';
 
@@ -57,7 +58,7 @@ export function check(doc = app.doc, now = Date.now()) {
     pending = view.setTimeout(() => {
       if (!button.isConnected) return;
       button.click();
-      showToast('Grok 回复出错，已自动重试一次。', 'info', doc);
+      showToast(tr('Grok 回复出错，已自动重试一次。', doc), 'info', doc);
     }, Math.max(1, settings.store.delay) * 1000);
     return 'scheduled';
   }

@@ -10,6 +10,7 @@ import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.j
 import { app } from '../app.js';
 import { findButton, isPrivateOn, readValue, writeEditable, writeTextarea } from '../drawer.js';
 import { rootOf } from '../grok.js';
+import { t, tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { pageTheme } from '../theme.js';
 import { el } from '../ui/dom.js';
@@ -327,7 +328,7 @@ function showHud(area, text) {
   const doc = area.ownerDocument;
   let hud = doc.querySelector(`.${HUD}`);
   if (!hud) {
-    hud = el(doc, 'button', { type: 'button', class: HUD, title: '浏览输入历史', onmousedown: (e) => e.preventDefault(), onclick: () => openPicker(doc) });
+    hud = el(doc, 'button', { type: 'button', class: HUD, title: tr('浏览输入历史', doc), onmousedown: (e) => e.preventDefault(), onclick: () => openPicker(doc) });
     doc.body.appendChild(hud);
   }
   hud.textContent = text;
@@ -347,16 +348,16 @@ function hideHud() {
 
 function historyPanel(doc, layer, { onUse } = {}) {
   const root = el(doc, 'div', { class: 'askx-ih-panel' });
-  const search = el(doc, 'input', { type: 'text', class: 'askx-input', placeholder: '搜索历史', 'aria-label': '搜索历史' });
+  const search = el(doc, 'input', { type: 'text', class: 'askx-input', placeholder: tr('搜索历史', doc), 'aria-label': tr('搜索历史', doc) });
   const count = el(doc, 'span', { class: 'askx-label-desc' });
   const clear = el(doc, 'button', {
     type: 'button',
     class: 'askx-button askx-button-secondary',
-    text: '清空历史',
+    text: tr('清空历史', doc),
     onclick: () => confirmDialog(doc, layer, {
-      title: '清空输入历史',
-      description: '删除所有保存的提问？此操作无法撤销。',
-      confirmText: '清空',
+      title: tr('清空输入历史', doc),
+      description: tr('删除所有保存的提问？此操作无法撤销。', doc),
+      confirmText: tr('清空', doc),
       onConfirm: () => { settings.store.entries = []; render(); }
     })
   });
@@ -367,20 +368,22 @@ function historyPanel(doc, layer, { onUse } = {}) {
     const rows = all.map((text, index) => ({ text, index })).filter((r) => !needle || r.text.toLowerCase().includes(needle)).reverse();
     search.hidden = !all.length;
     clear.disabled = !all.length;
-    count.textContent = needle ? `${rows.length} 条匹配` : `共 ${all.length} 条`;
+    count.textContent = needle
+      ? t(`${rows.length} 条匹配`, `${rows.length} matching`, doc)
+      : t(`共 ${all.length} 条`, `${all.length} total`, doc);
     list.textContent = '';
     if (!rows.length) {
-      list.appendChild(el(doc, 'p', { class: 'askx-paragraph askx-ih-empty', text: all.length ? '没有匹配的记录。' : '还没有保存的提问。' }));
+      list.appendChild(el(doc, 'p', { class: 'askx-paragraph askx-ih-empty', text: tr(all.length ? '没有匹配的记录。' : '还没有保存的提问。', doc) }));
       return;
     }
     for (const r of rows) {
       const body = el(doc, 'span', { class: 'askx-ih-body', text: r.text });
-      const main = el(doc, 'div', { class: 'askx-ih-main', role: 'button', tabindex: '0', title: '展开 / 收起', onclick: () => item.classList.toggle('askx-ih-open') });
+      const main = el(doc, 'div', { class: 'askx-ih-main', role: 'button', tabindex: '0', title: tr('展开 / 收起', doc), onclick: () => item.classList.toggle('askx-ih-open') });
       main.appendChild(body);
       const actions = [
-        onUse ? el(doc, 'button', { type: 'button', class: 'askx-card-btn', title: '使用', 'aria-label': '使用', html: ICONS.cornerDownLeft, onclick: () => onUse(r.text, r.index) }) : null,
-        el(doc, 'button', { type: 'button', class: 'askx-card-btn', title: '复制', 'aria-label': '复制', html: ICONS.copy, onclick: () => { try { void doc.defaultView.navigator.clipboard.writeText(r.text); } catch {} } }),
-        el(doc, 'button', { type: 'button', class: 'askx-card-btn', title: '删除', 'aria-label': '删除', html: ICONS.trash, onclick: () => { removeEntry(r.index); render(); } })
+        onUse ? el(doc, 'button', { type: 'button', class: 'askx-card-btn', title: tr('使用', doc), 'aria-label': tr('使用', doc), html: ICONS.cornerDownLeft, onclick: () => onUse(r.text, r.index) }) : null,
+        el(doc, 'button', { type: 'button', class: 'askx-card-btn', title: tr('复制', doc), 'aria-label': tr('复制', doc), html: ICONS.copy, onclick: () => { try { void doc.defaultView.navigator.clipboard.writeText(r.text); } catch {} } }),
+        el(doc, 'button', { type: 'button', class: 'askx-card-btn', title: tr('删除', doc), 'aria-label': tr('删除', doc), html: ICONS.trash, onclick: () => { removeEntry(r.index); render(); } })
       ];
       const item = el(doc, 'div', { class: 'askx-ih-item' }, [
         el(doc, 'span', { class: 'askx-ih-index', text: String(r.index + 1) }),
@@ -421,11 +424,11 @@ function openPicker(doc) {
     area.focus();
     showHud(area, `${index + 1} / ${entries().length}`);
   };
-  const dialog = el(doc, 'div', { class: 'askx-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': '输入历史' }, [
-    el(doc, 'button', { type: 'button', class: 'askx-icon-btn askx-dialog-close', 'aria-label': '关闭', title: '关闭', html: ICONS.close, onclick: close }),
+  const dialog = el(doc, 'div', { class: 'askx-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('输入历史', doc) }, [
+    el(doc, 'button', { type: 'button', class: 'askx-icon-btn askx-dialog-close', 'aria-label': tr('关闭', doc), title: tr('关闭', doc), html: ICONS.close, onclick: close }),
     el(doc, 'div', { class: 'askx-dialog-header' }, [
-      el(doc, 'h2', { class: 'askx-dialog-title', text: '输入历史' }),
-      el(doc, 'p', { class: 'askx-dialog-desc', text: '点一条展开全文，点“使用”放回输入框。' })
+      el(doc, 'h2', { class: 'askx-dialog-title', text: tr('输入历史', doc) }),
+      el(doc, 'p', { class: 'askx-dialog-desc', text: tr('点一条展开全文，点“使用”放回输入框。', doc) })
     ]),
     el(doc, 'div', { class: 'askx-separator', role: 'separator' }),
     historyPanel(doc, layer, { onUse: use })

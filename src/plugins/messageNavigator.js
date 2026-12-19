@@ -7,6 +7,7 @@ import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.j
 import { app } from '../app.js';
 import { DRAWER, getComposer } from '../drawer.js';
 import { activeIndex, frameThrottle, getMessages, grokRoots, jumpTo, overlaidAt, scrollerOf, timeThrottle, touchesGrok, touchesLayers, viewportOf } from '../grok.js';
+import { t, tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { startMessageKeys, stopMessageKeys } from '../messageKeys.js';
 import { watchTheme } from '../theme.js';
@@ -59,7 +60,7 @@ function makeRail(doc, root) {
   meta.className = `${RAIL}-meta`;
   const list = doc.createElement('ul');
   list.className = `${RAIL}-list`;
-  list.setAttribute('aria-label', '消息导航');
+  list.setAttribute('aria-label', tr('消息导航', doc));
   panel.append(meta, list);
   rail.append(panel, ticks);
   const entry = { rail, ticks, panel, meta, list, items: [], key: '' };
@@ -90,7 +91,7 @@ function render(doc, entry, items) {
     tick.type = 'button';
     tick.className = `${RAIL}-tick ${RAIL}-tick-${m.role === 'user' ? 'user' : 'asst'}`;
     tick.dataset.index = String(i);
-    tick.setAttribute('aria-label', `跳到第 ${i + 1} 条，共 ${items.length} 条`);
+    tick.setAttribute('aria-label', t(`跳到第 ${i + 1} 条，共 ${items.length} 条`, `Jump to message ${i + 1} of ${items.length}`, doc));
     entry.ticks.appendChild(tick);
     const li = doc.createElement('li');
     const line = doc.createElement('button');
@@ -102,7 +103,7 @@ function render(doc, entry, items) {
     emoji.textContent = m.role === 'user' ? '❓' : '🤖';
     const label = doc.createElement('span');
     label.className = `${RAIL}-label`;
-    label.textContent = m.text || '（无文字）';
+    label.textContent = m.text || tr('（无文字）', doc);
     line.append(emoji, label);
     li.appendChild(line);
     entry.list.appendChild(li);

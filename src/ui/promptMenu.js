@@ -2,6 +2,7 @@
 // button (selection toolbar) or a post's Grok button. Picking one asks with
 // that prompt; Esc, a click outside or scrolling closes it.
 
+import { tr } from '../i18n.js';
 import { pageTheme } from '../theme.js';
 import { el } from './dom.js';
 
@@ -21,7 +22,7 @@ export function openPromptMenu(doc, anchor, prompts, onPick) {
   closePromptMenu();
   const view = doc.defaultView;
   const menu = el(doc, 'div', { class: MENU, role: 'menu', 'data-theme': pageTheme(doc) });
-  if (!prompts.length) menu.appendChild(el(doc, 'div', { class: 'askx-prompt-menu-empty', text: '还没有提示词历史' }));
+  if (!prompts.length) menu.appendChild(el(doc, 'div', { class: 'askx-prompt-menu-empty', text: tr('还没有提示词历史', doc) }));
   for (const prompt of prompts) {
     menu.appendChild(el(doc, 'button', {
       type: 'button',

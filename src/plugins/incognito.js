@@ -2,6 +2,7 @@ import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.j
 import { app } from '../app.js';
 import { grokRoots } from '../grok.js';
 import { addStyle, watchGrok } from '../grokScope.js';
+import { tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { findComposerBox } from './composerOpacity.js';
 
@@ -73,7 +74,7 @@ export default definePlugin({
   askOrder: 20,
   toolbarButtons: () => [{
     id: 'private',
-    label: '无痕问 Grok',
+    label: tr('无痕问 Grok', app.doc),
     icon: settings.store.icon === 'askx' ? ICONS.ghost : ICONS.ghostNative,
     className: 'askx-ghost',
     order: 10

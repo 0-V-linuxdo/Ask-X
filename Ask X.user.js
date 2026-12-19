@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Ask X
 // @namespace    0_V userscripts/Ask X
-// @version      1.25.0
-// @update-log   [20261219] v1.25.0 - Add AutoReconnect plugin: automatically clicks Grok's Reconnect button when "Grok has been disconnected. Please try reconnecting." appears in the drawer or /i/grok, with configurable delay and per-minute retry cap.
+// @version      1.26.0
+// @update-log   [20261219] v1.26.0 - Add adaptive ZH/EN UI localization: automatically follows X's page language (<html lang>) with manual Auto / 简体中文 / English override in Settings across all plugin cards, dialogs, toolbar labels, and toasts.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
@@ -91,31 +91,31 @@
     }
   }
   function definePluginSettings(def) {
-    const settings24 = {
+    const settings25 = {
       def,
       pluginName: "",
       manager: null,
       get(key) {
-        const saved = settings24.manager?.pluginData(settings24.pluginName)?.[key];
+        const saved = settings25.manager?.pluginData(settings25.pluginName)?.[key];
         const value = saved === void 0 ? void 0 : coerce(def[key], saved);
         return value === void 0 ? clone(def[key].default) : value;
       },
       set(key, value) {
         const next = coerce(def[key], value);
-        settings24.manager?.mergePluginData(settings24.pluginName, { [key]: next === void 0 ? clone(def[key].default) : next });
+        settings25.manager?.mergePluginData(settings25.pluginName, { [key]: next === void 0 ? clone(def[key].default) : next });
       },
       reset() {
-        settings24.manager?.resetPluginData(settings24.pluginName, Object.keys(def).filter((k) => !def[k].keepOnReset));
+        settings25.manager?.resetPluginData(settings25.pluginName, Object.keys(def).filter((k) => !def[k].keepOnReset));
       }
     };
-    settings24.store = new Proxy({}, {
-      get: (_, key) => typeof key === "string" && key in def ? settings24.get(key) : void 0,
+    settings25.store = new Proxy({}, {
+      get: (_, key) => typeof key === "string" && key in def ? settings25.get(key) : void 0,
       set: (_, key, value) => {
-        settings24.set(key, value);
+        settings25.set(key, value);
         return true;
       }
     });
-    return settings24;
+    return settings25;
   }
   function definePlugin(plugin) {
     return { authors: ["0_V"], tags: [], enabledByDefault: false, ...plugin, started: false };
@@ -826,6 +826,294 @@ ${PAD}` : "";
     return observer7;
   }
 
+  // src/i18n.js
+  function localeOf(doc = app.doc) {
+    const pref = app.manager?.plugins?.Settings?.settings?.store?.language;
+    if (pref === "zh" || pref === "en") return pref;
+    const htmlLang = (doc?.documentElement?.lang || "").trim();
+    if (htmlLang) return /^zh\b/i.test(htmlLang) ? "zh" : "en";
+    const nav = doc?.defaultView?.navigator || (typeof navigator !== "undefined" ? navigator : null);
+    const ua = nav?.userAgent || "";
+    if (!/jsdom/i.test(ua)) {
+      const lang = nav?.language || nav?.languages?.[0] || "";
+      if (lang) return /^zh\b/i.test(lang) ? "zh" : "en";
+    }
+    return "zh";
+  }
+  var isEn = (doc = app.doc) => localeOf(doc) === "en";
+  var t = (zh, en, doc = app.doc) => isEn(doc) ? en : zh;
+  var tr = (text, doc = app.doc) => isEn(doc) ? EN_STRINGS[text] ?? text : text;
+  var EN_STRINGS = {
+    // Categories & Filters
+    "收藏": "Favorites",
+    "全部": "All",
+    "输入框": "Composer",
+    "外观": "Appearance",
+    "消息": "Messages",
+    "对话": "Chats",
+    "隐私": "Privacy",
+    "通知": "Notifications",
+    "导航": "Navigation",
+    "精简": "Declutter",
+    "开发": "Developer",
+    "已启用": "Enabled",
+    "已停用": "Disabled",
+    // Settings Modal & Dialog Chrome
+    "Ask X 设置": "Ask X Settings",
+    "插件": "Plugins",
+    "关于": "About",
+    "关闭": "Close",
+    "取消": "Cancel",
+    "重置": "Reset",
+    "保存": "Save",
+    "完成": "Done",
+    "删除": "Delete",
+    "设置": "Settings",
+    "作者": "Authors",
+    "取消收藏": "Unfavorite",
+    "置顶": "Pin",
+    "取消置顶": "Unpin",
+    "搜索插件": "Search plugins",
+    "Ask X 运行必需的插件": "Required for Ask X to run",
+    "没有匹配的插件。": "No matching plugins.",
+    "还没有收藏。点插件上的星标收藏到这里。": "No favorites yet. Click the star on a plugin to add it here.",
+    "这个分类下没有插件。": "No plugins in this category.",
+    "开关功能，点调节图标设置插件。改动即时生效。": "Toggle features or click the sliders icon to configure. Changes take effect immediately.",
+    "在 X 上划词问 Grok 小窗。每个功能都是一个插件，可单独开关和设置。": "Select text on X to ask Grok in the side drawer. Every feature is an independent plugin.",
+    "重置全部设置": "Reset all settings",
+    "恢复所有插件的开关和设置为默认值，并清空收藏和置顶？此操作无法撤销。": "Reset all plugin toggles and settings to defaults, and clear favorites and pins? This cannot be undone.",
+    "这个插件没有可调的设置。": "This plugin has no configurable settings.",
+    "重置设置": "Reset settings",
+    // Preset Editor
+    "请填写 https:// 图片地址或 data:image/… URL。": "Enter an https:// image URL or data:image/… URL.",
+    "这个地址返回的不是图片。": "This URL did not return an image.",
+    "图片太大（上限 512 KB）。": "Image is too large (max 512 KB).",
+    "图标加载失败，请检查地址是否能打开。": "Failed to load icon. Check that the URL is reachable.",
+    "添加图标": "Add icon",
+    "已设置（data URL）": "Set (data URL)",
+    "已设置（图片地址）": "Set (image URL)",
+    "https://… 或 data:image/…": "https://… or data:image/…",
+    "图标 URL": "Icon URL",
+    "图标": "Icon",
+    "支持 https 图片地址或 data:image URL。外站图片会通过脚本管理器下载并缓存。": "Supports https image URLs or data:image URLs. External images are fetched and cached via the userscript manager.",
+    "移除图标": "Remove icon",
+    "无痕": "Private",
+    "自动发送": "Auto-send",
+    "还没有快捷提问。": "No quick prompts yet.",
+    "添加快捷提问": "Add quick prompt",
+    "例如：总结": "e.g. Summarize",
+    "名称": "Name",
+    "提问模板": "Prompt template",
+    "{quote}\n\n你的问题": "{quote}\n\nYour question",
+    "快捷提问": "Quick prompts",
+    "可选。显示在工具条按钮的名字前面。": "Optional. Shown before the button label on the toolbar.",
+    "占位符：{quote} 带 > 的原文、{text} 原文、{url} 推文链接、{author} 作者。": "Placeholders: {quote} quoted text (> ), {text} raw text, {url} post URL, {author} author.",
+    "选项": "Options",
+    "用 Grok 的 Private Chat 新对话提问。": "Ask in a new Grok Private Chat.",
+    "写入后直接发送。适合问题已经写好的提问，例如翻译。": "Send immediately after inserting. Useful for ready-made prompts like Translate.",
+    "还没有提示词历史": "No prompt history yet",
+    // Settings plugin language option
+    "界面语言": "Interface language",
+    "默认跟随 X 页面语言自动切换中/英文，也可手动锁定。": "Follows X’s page language automatically, or lock to Chinese or English.",
+    "跟随 X（自动）": "Auto (follow X)",
+    // Toolbar & Menu Commands
+    "问 Grok": "Ask Grok",
+    "无痕问 Grok": "Ask Grok privately",
+    "追问": "Follow up",
+    "问 Grok（当前划词）": "Ask Grok (selection)",
+    "无痕问 Grok（当前划词）": "Ask Grok privately (selection)",
+    // Plugin Descriptions
+    "划词后弹出工具条，点引号把选中文字和推文链接写进 Grok 小窗。其他插件都挂在它上面。": "Shows a floating toolbar on text selection to send the quote and post link into the Grok drawer. Core plugin for all features.",
+    "Grok 断开连接（Grok has been disconnected）时，自动点击 X 自带的 Reconnect 按钮重连。支持自定义等待秒数与每分钟重试上限。": "Automatically clicks X’s Reconnect button when Grok disconnects (“Grok has been disconnected”), with configurable delay and per-minute cap.",
+    "Grok 回复出错（Something went wrong）时，自动点一次 X 自带的 Retry。每次出错只重试一次，一分钟内最多一次（移植自 void++）。": "Automatically clicks X’s Retry button once when a Grok reply fails (“Something went wrong”), at most once per minute (ported from void++).",
+    "Grok 回复里只写了域名的地方（如 pearltrees.com）变成可点击的链接，在新标签页打开。不改动 X 的消息内容（移植自 void++）。": "Turns bare domain names in Grok replies (like pearltrees.com) into clickable links that open in a new tab without mutating X’s DOM (ported from void++).",
+    "Grok“回复完成”的页面提示一直显示，直到点 × 或打开小窗；还能显示回复开头的一小段（移植自 void++）。": "Keeps the “Grok reply ready” toast on screen until dismissed or the drawer opens, with an optional reply preview (ported from void++).",
+    "调整 Grok 输入框背景的不透明度和模糊程度（移植自 void++）。": "Adjusts the background opacity and backdrop blur of the Grok composer (ported from void++).",
+    "把 Grok 空对话的问候语（How can I help you today?）换成你自己的句子，可以每次新对话、定时或点击时轮换（移植自 void++）。": "Replaces Grok’s empty-chat greeting (“How can I help you today?”) with your own phrases, rotating per chat, on a timer, or on click (ported from void++).",
+    "调整 Grok 小窗的高度。默认拉满整个右侧边栏，也可以自定义高度或保持 X 默认。": "Adjusts the Grok drawer height. Defaults to full sidebar height, with custom px or X default options.",
+    "在 Grok 小窗（或 Grok 全页）里划选回复中的文字，点“追问”把它引用到当前对话的输入框，接着问。": "Select text inside a Grok reply and click “Follow up” to quote it into the current chat composer.",
+    "Grok 小窗和 Grok 页面里的滚动条去掉灰色导轨，仅在滚动时显示细圆角滑块，停止滚动后自动隐藏。不影响 X 其他页面的滚动条。": "Replaces Grok’s scrollbars with thin, trackless overlay scrollbars that appear only while scrolling, without affecting other X pages.",
+    "Grok 的状态显示在 Grok 按钮上（小窗收起时）：回复中蓝、完成绿、待发送黄、出错红，样式和 Void++ 一致可选（默认 Grok 标志变色）。可选在 X 标签页图标上加状态点（默认关闭，不替换 X 图标）。": "Shows Grok’s status on the collapsed Grok button (blue replying, green done, yellow draft, red error), with optional favicon status dot.",
+    "隐藏 Grok 回复下方的“猜你想问”建议问题；默认保留最新一条回复下的。关闭插件时这些问题照常显示（并由 NoSideScroll 自动换行）。": "Hides follow-up suggestion chips under Grok replies (keeping the latest reply’s suggestions by default).",
+    "划词工具条上的幽灵按钮：用 Grok 的 Private Chat（无痕）新对话提问。普通提问时会先关掉小窗里残留的无痕。输入框里的“Private”标记默认只显示图标。": "Adds a ghost button on the toolbar to ask in Grok Private Chat, and turns off lingering Private mode on normal asks.",
+    "在 Grok 输入框里用 ↑ ↓ 调出以前发过的提问，像终端一样；Esc 恢复草稿，点计数可以搜索和挑选历史（移植自 void++）。": "Cycle through sent prompts in the Grok composer with ↑ / ↓ like a terminal, press Esc to restore draft, or click the counter to search history (ported from void++).",
+    "像 grok.com 一样把你发给 Grok 的消息按 Markdown 显示：标题、粗体、斜体、删除线、代码、代码块、列表、链接和分隔线；Grok 回复里漏渲染的 **粗体** 也补上（不改动 X 的消息内容）。": "Renders your sent messages in Markdown (headings, bold, italic, code blocks, lists, links) and fixes unrendered **bold** in Grok replies.",
+    "在脚本管理器菜单里加“问 Grok（当前划词）”和“无痕问 Grok（当前划词）”，不用工具条也能提问。": "Adds “Ask Grok (selection)” and “Ask Grok privately (selection)” to the userscript manager menu.",
+    "在 Grok 对话右侧加一条消息导航：每条消息一个刻度，正在看的那条高亮；鼠标移上去展开整段对话的目录，点一下跳过去。不在输入时，↑ ↓ 切换消息，Home / End 跳到首尾（移植自 void++ BetterNavigator）。": "Adds a message navigator rail on the right side of Grok chats with hover table of contents and ↑ / ↓ / Home / End shortcuts (ported from void++).",
+    "在 Grok 输入框里放 Auto / Fast / Expert 图标按钮（悬停显示名称），一点就切换模型，不用每次打开模型菜单；可选隐藏原菜单按钮（移植自 void++）。": "Adds one-click Auto / Fast / Expert model chips inside the Grok composer, optionally hiding the original model dropdown (ported from void++).",
+    "每次提问前先点 Grok 小窗的 New Chat，在新对话里问，不接着旧对话。输入框里没发的草稿会带到新对话。": "Starts a New Chat in the Grok drawer before inserting your question, while preserving any unsent draft.",
+    "隐藏 Grok 模型菜单（Auto / Fast / Expert）最下面的 “Go to grok.com” 和它上面的分隔线，其余选项不变。": "Hides “Go to grok.com” and its divider at the bottom of the Grok model menu.",
+    "隐藏 Grok 全页（x.com/i/grok）右上角的“Link accounts”连接提示：空对话时的按钮和对话里的链条图标。": "Hides the “Link accounts” prompt button and link icon on x.com/i/grok.",
+    "打开 Grok 时 X 弹出的“One Grok, everywhere”关联/合并账号提示（Agree and continue / Not now、Continue / Keep accounts separate 及错误页），自动跳过并回到目标页，不会点同意。": "Automatically dismisses X’s “One Grok, everywhere” account-linking prompts without agreeing.",
+    "Grok 回复下面的建议问题太长时会把小窗撑宽、出现横向滚动条。这个插件让建议问题自动换行，Grok 对话区不再横向滚动；代码块仍可左右滚动。": "Wraps long follow-up chips so Grok conversations never overflow horizontally, while keeping code blocks scrollable.",
+    "隐藏 Grok 输入框下面那排功能提示按钮（Create Videos、Create Images、Edit Image、Latest News 等），小窗和 Grok 全页都生效。": "Hides the suggestion buttons below the Grok composer (Create Videos, Create Images, Edit Image, Latest News, etc.).",
+    "隐藏 Grok 输入框里的语音模式按钮（输入框为空时那个圆形声波按钮）。输入文字后出现的发送按钮不受影响。": "Hides the voice mode button inside the empty Grok composer without affecting the send button.",
+    "接管帖子上 X 自带的 Grok 按钮：点一下用你自己的提示词（默认“解释一下”）问 Grok 这条帖子，而不是 X 固定的问法；悬停提示也可以自定义；可选自动发送、无痕。": "Takes over X’s native Grok button on posts to ask with your own prompt, tooltip, auto-send, and Private Chat options.",
+    "Grok 里的消息文字改用和 X 帖子一样的字号与行距（15px / 20px），不再有过大的行距和段距，列表的项距和缩进也随之收紧；小窗和 Grok 全页都生效，全页可单独关闭。": "Matches Grok message typography to X posts (15px / 20px) with tighter spacing and list indentation.",
+    "在划词工具条上加“解释”“翻译”这类一键提问按钮，每个按钮有自己的图标和提问模板。": "Adds one-click preset buttons (like Explain and Translate) with custom icons and prompt templates to the selection toolbar.",
+    "自定义写进 Grok 的引用格式。关闭时用默认格式“来源：链接 + > 原文”。": "Customizes the quote format inserted into Grok. Uses the default link + > quote format when off.",
+    "Grok 回复结束时提醒你：提示音、系统通知，小窗收起时还有页面提示（移植自 void++）。": "Notifies you when Grok finishes replying via sound, system notification, and in-page toast when the drawer is collapsed (ported from void++).",
+    "Ask X 的设置界面：插件列表、开关和各插件的设置。可从脚本管理器菜单“Ask X 设置”或 Grok 历史记录按钮左侧的设置图标打开。": "Ask X settings modal: manage plugins, toggles, and options from the userscript menu or the gear icon next to Grok Chat History.",
+    "Grok 小窗收起时，在小窗按钮右上角用圆点显示状态：蓝点闪动表示正在回复，绿点表示有新回复，红点表示出错。GrokState 的“Grok 按钮变色”开启时不显示，两者只用其一。": "Shows a corner status dot on the collapsed Grok button (blue replying, green ready, red error) when GrokState button tinting is off.",
+    "在页面底部提示结果：写入了哪种对话、无痕是否生效、出了什么错。": "Shows bottom-of-page status toasts for where a prompt was written, Private Chat status, and errors.",
+    "给你自己发给 Grok 的消息里以 > 开头的引用行加上左侧竖线，可选斜体和引号（移植自 void++）。": "Styles > quote lines in your sent Grok messages with a left accent bar, optional italics, and decorative quotation marks (ported from void++).",
+    // Plugin Setting Labels, Descriptions & Select Options
+    "等待秒数": "Delay (seconds)",
+    "断连后等几秒再自动点击 Reconnect。": "Seconds to wait after disconnect before clicking Reconnect.",
+    "每分钟最多重连次数": "Max reconnects per minute",
+    "1 分钟内最多自动重连几次，避免网络彻底断开时死循环。": "Maximum automatic reconnect attempts per minute to avoid loops when offline.",
+    "出错后等几秒再自动重试。": "Seconds to wait after an error before retrying.",
+    "已访问链接变色": "Color visited links",
+    "点过的域名链接改用紫色显示（移植自 void++）。": "Display clicked domain links in purple (ported from void++).",
+    "一直显示": "Keep visible",
+    "“回复完成”提示不自动消失，点 × 或打开 Grok 小窗才关闭。": "Keep the “reply ready” toast until dismissed or the drawer opens.",
+    "显示秒数": "Duration (seconds)",
+    "关闭“一直显示”时，提示停留的秒数。": "How many seconds the toast stays when “Keep visible” is off.",
+    "回复预览": "Reply preview",
+    "在提示里显示回复开头的一小段（X 收起小窗时会卸掉对话内容，读不到时只显示标题）。": "Show a short snippet of the reply in the toast when available.",
+    "不透明度": "Opacity",
+    "输入框背景的不透明度，100 为完全不透明。": "Composer background opacity (100 = fully opaque).",
+    "背景模糊（px）": "Backdrop blur (px)",
+    "不透明度低于 100 时，模糊输入框后面的内容。": "Blurs content behind the composer when opacity is below 100.",
+    "问候语": "Greetings",
+    "每行一句。留空则保留 Grok 自己的问候语。": "One phrase per line. Leave blank to keep Grok’s default greeting.",
+    "切换时机": "Rotation mode",
+    "什么时候换下一句。": "When to switch to the next phrase.",
+    "每次新对话": "Every new chat",
+    "定时切换": "On an interval",
+    "点击问候语": "On click",
+    "顺序": "Order",
+    "按列表顺序还是随机挑一句。": "Cycle sequentially or pick randomly.",
+    "随机": "Random",
+    "切换间隔（秒）": "Interval (seconds)",
+    "“定时切换”时每隔多少秒换一句。": "Seconds between phrases in interval mode.",
+    "替换输入框提示": "Replace composer placeholder",
+    "同时把输入框里的灰色提示（Ask anything）换成当前这句问候语。": "Also replace the composer placeholder (“Ask anything”) with the current greeting.",
+    "弹窗高度": "Drawer height",
+    "“完整侧边栏”从窗口顶部一直到底部；“X 默认”不做改动。": "“Full sidebar” spans top to bottom; “X default” leaves height untouched.",
+    "完整侧边栏": "Full sidebar",
+    "自定义": "Custom",
+    "X 默认": "X default",
+    "自定义高度（px）": "Custom height (px)",
+    "选“自定义”时使用；超过窗口时自动缩到窗口高度。": "Used in Custom mode; clamped to viewport height.",
+    "追问模板": "Follow-up template",
+    "占位符：{text} 原文、{quote} 每行加 > 的原文。写在输入框已有内容的后面。": "Placeholders: {text} raw text, {quote} > quoted text. Appended to the composer.",
+    "粗细": "Style",
+    "“细”仅在滚动时显示细滚动条；“隐藏”始终不显示滚动条，仍可用滚轮和触控板滚动。": "“Thin” shows slim scrollbars only while scrolling; “Hidden” hides them completely.",
+    "细": "Thin",
+    "隐藏": "Hidden",
+    "Grok 按钮样式": "Grok button style",
+    "小窗收起后 Grok 按钮怎样显示状态（回复中蓝、完成绿、待发送黄、出错红），样式和 Void++ 一致，只用其中一种。选“不显示”时由 StatusBadge 的角标圆点接管。": "How the collapsed Grok button shows status (blue replying, green done, yellow draft, red error). Select “None” to let StatusBadge take over.",
+    "Grok 标志变色": "Tint Grok icon",
+    "背景变色": "Tint background",
+    "彩色圆点": "Color dot",
+    "徽标 + 符号": "Badge + symbol",
+    "只用表情": "Emoji only",
+    "不显示": "None",
+    "标签页图标显示状态": "Show status on tab favicon",
+    "在 X 自己的图标右下角加一个彩色状态点。空闲时恢复 X 原图标。": "Adds a colored status dot to X’s favicon; restores the original icon when idle.",
+    "标签页图标样式": "Favicon status style",
+    "状态点的样式。": "Style of the favicon status indicator.",
+    "保留最新消息的猜你想问": "Keep suggestions on latest reply",
+    "只隐藏较早回复下的建议问题，最新一条回复下的照常显示。": "Only hide follow-up suggestions on older replies, keeping the newest one.",
+    "按钮图标": "Button icon",
+    "划词工具条上无痕按钮用哪个图标。": "Icon used for the Private Chat button on the toolbar.",
+    "X 原生": "X native",
+    "输入框无痕标记只显示图标": "Icon-only Private badge in composer",
+    "Private Chat 时，Grok 输入框里的“Private”标记只留幽灵图标，悬停显示文字。关闭则保留文字。": "In Private Chat, show only the ghost icon in the composer badge (label on hover).",
+    "最多保存条数": "Max saved entries",
+    "超出后丢掉最早的。": "Oldest entries are dropped when exceeded.",
+    "只记录提示词": "Prompts only",
+    "去掉引用的原文（> 开头的行）、来源链接等 Ask X 写进去的内容，只保存你自己写的提示词。只有引用、没写提示词时不记录。": "Strip > quote lines and source URLs added by Ask X, saving only your own prompt.",
+    "无痕对话不记录": "Skip Private Chats",
+    "在 Private Chat 里发的内容不存进历史。": "Do not record prompts sent in Private Chat.",
+    "历史记录": "History",
+    "保存在本机的脚本管理器里。可以搜索、复制和删除。": "Stored locally in your userscript manager. Search, copy, or delete entries.",
+    "包含 Grok 的回复": "Include Grok replies",
+    "导航里同时列出 Grok 的回复，而不只是你的消息。": "List Grok’s replies in the navigator as well as your own messages.",
+    "跳转效果": "Jump highlight",
+    "跳到某条消息后是否高亮它。": "Highlight the target message after jumping to it.",
+    "高亮边框": "Highlight border",
+    "无": "None",
+    "显示 Auto": "Show Auto",
+    "固定显示 Auto 按钮。": "Always show the Auto button.",
+    "显示 Fast": "Show Fast",
+    "固定显示 Fast 按钮。": "Always show the Fast button.",
+    "显示 Expert": "Show Expert",
+    "固定显示 Expert 按钮。": "Always show the Expert button.",
+    "隐藏原模型菜单按钮": "Hide native model button",
+    "用快捷按钮替代输入框右侧 X 原来的模型菜单按钮（小窗里放不下两者时更整齐）。": "Replace X’s native model dropdown button with the quick chips.",
+    "提示词": "Prompt",
+    "跟在帖子链接后面的问题，比如“用中文解释一下”。帖子像 X 原生按钮一样以链接附上，不粘贴正文。": "Question appended after the post URL (e.g. “Explain this”). Attaches the post by URL just like X’s native button.",
+    "悬停提示": "Hover tooltip",
+    "鼠标停在按钮上时显示的文字，代替 X 的 “Explain this post”。留空则显示提示词。": "Tooltip shown on hover instead of “Explain this post”. Defaults to your prompt when blank.",
+    "写入后直接发送，像 X 原来的按钮一样。关闭则只写入输入框。": "Send immediately like X’s native button. Turn off to only fill the composer.",
+    "用无痕对话": "Use Private Chat",
+    "在 Grok 的 Private Chat 里提问。": "Ask inside Grok Private Chat.",
+    "Grok 全页也生效": "Also apply on /i/grok",
+    "在 x.com/i/grok 全页里同样使用帖子字号和行距。关闭则只影响小窗。": "Apply post typography on the full x.com/i/grok page as well as the drawer.",
+    "划词工具条上额外的按钮。点一条可以编辑它的名称、图标、提问模板和选项。": "Extra buttons on the selection toolbar. Click an item to edit its name, icon, template, and options.",
+    "显示文字": "Show labels",
+    "按钮上除了图标再显示名称。关闭时只显示图标，悬停可看名称；没有图标的按钮仍显示文字。": "Show button labels alongside icons. When off, icon buttons show tooltips on hover.",
+    "引用模板": "Quote template",
+    "占位符：{text} 原文、{quote} 每行加 > 的原文、{url} 推文链接、{author} 作者。整行占位符都为空时，该行连同其后一个空行一起省略。": "Placeholders: {text} raw text, {quote} > quoted text, {url} post URL, {author} author. Empty lines are omitted automatically.",
+    "提示音": "Sound",
+    "回复结束时播放提示音。": "Play a sound when a reply finishes.",
+    "自定义提示音": "Custom sound URL",
+    "音频地址（https 或 data URL）。留空使用内置提示音。": "Audio URL (https or data URL). Leave blank for the built-in chime.",
+    "试听": "Preview",
+    "播放一次当前的提示音。": "Play the current notification sound once.",
+    "系统通知": "System notification",
+    "回复结束时弹出系统通知，点通知回到 X 并展开 Grok 小窗。": "Show a desktop notification when a reply finishes; clicking it focuses X and opens Grok.",
+    "页面提示": "In-page toast",
+    "只在 Grok 小窗收起时，在页面底部提示“Grok 回复完成”，点一下展开小窗；小窗开着时不提示。": "Show a bottom toast when Grok finishes while the drawer is collapsed.",
+    "仅在看不到回复时提醒": "Only notify when away",
+    "标签页在后台或小窗已收起时才响铃和弹通知。": "Only play sound and notify when the tab is hidden or the drawer is collapsed.",
+    "回复中": "Replying",
+    "Grok 正在回复时显示闪动的蓝点。": "Show a pulsing blue dot while Grok is replying.",
+    "有新回复": "New reply",
+    "回复完成后显示绿点，直到你展开小窗。": "Show a green dot when a reply finishes until you open the drawer.",
+    "出错": "Error",
+    "回复失败时显示红点。": "Show a red dot when a reply fails.",
+    "小窗开着时不提示成功": "Quiet when drawer is open",
+    "内容已经写进你眼前的 Grok 小窗时，不再弹“已写入/已发送”；出错、无痕切换失败、自动发送失败照样提示。": "Skip success toasts when Grok is already open on screen; errors and warnings still appear.",
+    "斜体": "Italic",
+    "引用行用斜体显示。": "Render quoted lines in italics.",
+    "引号": "Quotation marks",
+    "在引用行前后加上装饰性的引号。": "Add decorative quotation marks around quoted lines.",
+    // Input History UI
+    "浏览输入历史": "Browse input history",
+    "输入历史": "Input history",
+    "搜索历史": "Search history",
+    "清空历史": "Clear history",
+    "清空输入历史": "Clear input history",
+    "删除所有保存的提问？此操作无法撤销。": "Delete all saved prompts? This cannot be undone.",
+    "清空": "Clear",
+    "没有匹配的记录。": "No matching entries.",
+    "还没有保存的提问。": "No saved prompts yet.",
+    "展开 / 收起": "Expand / collapse",
+    "使用": "Use",
+    "复制": "Copy",
+    "点一条展开全文，点“使用”放回输入框。": "Click an entry to expand, or click “Use” to insert it into the composer.",
+    // Navigator, ModelChips, StatusBadge, Notifications, Toasts
+    "消息导航": "Message navigator",
+    "（无文字）": "(No text)",
+    "Grok 模型": "Grok model",
+    "Grok 正在回复": "Grok is replying",
+    "Grok 回复完成": "Grok reply ready",
+    "Grok 回复失败": "Grok reply failed",
+    "Grok 回复完成，点这里查看。": "Grok finished replying. Click to view.",
+    "回复完成。": "Reply finished.",
+    "Grok 回复出错，已自动重试一次。": "Grok reply failed. Automatically retried once.",
+    "Grok 连接已断开，已自动重新连接。": "Grok disconnected. Automatically reconnected.",
+    "没有可用的划词。": "No selected text available.",
+    "这个页面没有 Grok 小窗（Grok 全页里请直接输入）。": "No Grok drawer on this page (type directly on /i/grok).",
+    "Grok 小窗没能展开，请稍后再试。": "Grok drawer did not open in time. Please try again.",
+    "找不到 Grok 输入框。": "Could not find the Grok composer.",
+    "无法写入 Grok 输入框。": "Could not write to the Grok composer.",
+    "发送到 Grok 失败。": "Failed to send to Grok."
+  };
+
   // src/icons.js
   var svg = (body) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
   var ICONS = {
@@ -1135,7 +1423,7 @@ ${PAD}` : "";
     closePromptMenu();
     const view = doc.defaultView;
     const menu = el(doc, "div", { class: MENU, role: "menu", "data-theme": pageTheme(doc) });
-    if (!prompts.length) menu.appendChild(el(doc, "div", { class: "askx-prompt-menu-empty", text: "还没有提示词历史" }));
+    if (!prompts.length) menu.appendChild(el(doc, "div", { class: "askx-prompt-menu-empty", text: tr("还没有提示词历史", doc) }));
     for (const prompt of prompts) {
       menu.appendChild(el(doc, "button", {
         type: "button",
@@ -1572,10 +1860,10 @@ ${PAD}` : "";
     "not-image": "这个地址返回的不是图片。",
     "too-large": "图片太大（上限 512 KB）。"
   };
-  function iconErrorText(code) {
+  function iconErrorText(code, doc) {
     if (!code) return "";
     const http = /^http-(\d+)$/.exec(code);
-    return ICON_ERRORS[code] || (http ? `图片地址返回错误（HTTP ${http[1]}），请换一个地址。` : "图标加载失败，请检查地址是否能打开。");
+    return ICON_ERRORS[code] ? tr(ICON_ERRORS[code], doc) : http ? t(`图片地址返回错误（HTTP ${http[1]}），请换一个地址。`, `Image URL returned HTTP ${http[1]}. Try another URL.`, doc) : tr("图标加载失败，请检查地址是否能打开。", doc);
   }
   function iconBox(doc, url, cls) {
     const box = el(doc, "span", { class: cls, "aria-hidden": "true" });
@@ -1600,7 +1888,7 @@ ${PAD}` : "";
     ]);
     const label3 = () => {
       const kind2 = iconUrlKind(current2);
-      trigger.querySelector(".askx-icon-trigger-text").textContent = kind2 === "empty" ? "添加图标" : kind2 === "data" ? "已设置（data URL）" : "已设置（图片地址）";
+      trigger.querySelector(".askx-icon-trigger-text").textContent = tr(kind2 === "empty" ? "添加图标" : kind2 === "data" ? "已设置（data URL）" : "已设置（图片地址）", doc);
     };
     label3();
     let pop = null;
@@ -1610,7 +1898,7 @@ ${PAD}` : "";
       trigger.setAttribute("aria-expanded", "false");
     };
     const open2 = () => {
-      const input = el(doc, "input", { class: "askx-input", placeholder: "https://… 或 data:image/…", "aria-label": "图标 URL", spellcheck: "false" });
+      const input = el(doc, "input", { class: "askx-input", placeholder: tr("https://… 或 data:image/…", doc), "aria-label": tr("图标 URL", doc), spellcheck: "false" });
       input.value = current2;
       const big = iconBox(doc, current2, "askx-icon-preview askx-icon-preview-lg");
       const error = el(doc, "p", { class: "askx-icon-error", role: "status", hidden: true });
@@ -1619,7 +1907,7 @@ ${PAD}` : "";
         const bad = data.state === "error";
         input.classList.toggle("askx-input-error", bad);
         error.hidden = !bad;
-        error.textContent = bad ? iconErrorText(data.error) : "";
+        error.textContent = bad ? iconErrorText(data.error, doc) : "";
       });
       input.addEventListener("input", () => {
         clearTimeout(timer3);
@@ -1632,14 +1920,14 @@ ${PAD}` : "";
         onChange(current2);
         close();
       };
-      pop = el(doc, "div", { class: "askx-select-content askx-icon-pop", role: "dialog", "aria-label": "图标" }, [
-        el(doc, "div", { class: "askx-field-label", text: "图标 URL" }),
+      pop = el(doc, "div", { class: "askx-select-content askx-icon-pop", role: "dialog", "aria-label": tr("图标", doc) }, [
+        el(doc, "div", { class: "askx-field-label", text: tr("图标 URL", doc) }),
         el(doc, "div", { class: "askx-icon-pop-row" }, [big.box, input]),
         error,
-        el(doc, "p", { class: "askx-label-desc", text: "支持 https 图片地址或 data:image URL。外站图片会通过脚本管理器下载并缓存。" }),
+        el(doc, "p", { class: "askx-label-desc", text: tr("支持 https 图片地址或 data:image URL。外站图片会通过脚本管理器下载并缓存。", doc) }),
         el(doc, "div", { class: "askx-icon-pop-actions" }, [
-          el(doc, "button", { type: "button", class: "askx-button askx-button-ghost", text: "移除图标", onclick: () => apply4("") }),
-          el(doc, "button", { type: "button", class: "askx-button askx-button-primary", text: "完成", onclick: () => apply4(input.value.trim()) })
+          el(doc, "button", { type: "button", class: "askx-button askx-button-ghost", text: tr("移除图标", doc), onclick: () => apply4("") }),
+          el(doc, "button", { type: "button", class: "askx-button askx-button-primary", text: tr("完成", doc), onclick: () => apply4(input.value.trim()) })
         ])
       ]);
       input.addEventListener("keydown", (e) => {
@@ -1677,36 +1965,36 @@ ${PAD}` : "";
   function oneLine2(template) {
     return String(template || "").replace(/\s+/g, " ").trim();
   }
-  function createPresetEditor(doc, settings24, key, layer) {
+  function createPresetEditor(doc, settings25, key, layer) {
     const root = el(doc, "div", { class: "askx-presets" });
     const setEditing = (on2) => root.closest(".askx-dialog")?.classList.toggle("askx-dialog-editing", on2);
     function showList() {
       setEditing(false);
       root.textContent = "";
-      const presets = settings24.get(key);
+      const presets = settings25.get(key);
       const list = el(doc, "div", { class: "askx-prompt-list", role: "list" });
       presets.forEach((preset, index2) => {
         const remove = el(doc, "button", {
           type: "button",
           class: "askx-card-btn",
-          title: "删除",
-          "aria-label": `删除 ${preset.name}`,
+          title: tr("删除", doc),
+          "aria-label": t(`删除 ${preset.name}`, `Delete ${preset.name}`, doc),
           html: ICONS.trash,
           onclick: (e) => {
             e.stopPropagation();
-            const next = settings24.get(key).filter((_, i) => i !== index2);
-            settings24.set(key, next);
+            const next = settings25.get(key).filter((_, i) => i !== index2);
+            settings25.set(key, next);
             showList();
           }
         });
         const row2 = el(doc, "div", { class: "askx-prompt-row", role: "listitem" }, [
-          el(doc, "button", { type: "button", class: "askx-prompt-open", "aria-label": `编辑 ${preset.name}`, onclick: () => showEditor(index2) }, [
+          el(doc, "button", { type: "button", class: "askx-prompt-open", "aria-label": t(`编辑 ${preset.name}`, `Edit ${preset.name}`, doc), onclick: () => showEditor(index2) }, [
             iconBox(doc, preset.icon, "askx-prompt-icon").box,
             el(doc, "span", { class: "askx-prompt-text" }, [
               el(doc, "span", { class: "askx-prompt-name" }, [
                 el(doc, "span", { text: preset.name }),
-                preset.private ? badge(doc, "无痕") : null,
-                preset.autoSend ? badge(doc, "自动发送") : null
+                preset.private ? badge(doc, tr("无痕", doc)) : null,
+                preset.autoSend ? badge(doc, tr("自动发送", doc)) : null
               ]),
               el(doc, "span", { class: "askx-prompt-preview", text: oneLine2(preset.template) })
             ]),
@@ -1716,28 +2004,28 @@ ${PAD}` : "";
         ]);
         list.appendChild(row2);
       });
-      if (!presets.length) list.appendChild(el(doc, "p", { class: "askx-empty askx-empty-sm", text: "还没有快捷提问。" }));
+      if (!presets.length) list.appendChild(el(doc, "p", { class: "askx-empty askx-empty-sm", text: tr("还没有快捷提问。", doc) }));
       root.append(list, el(doc, "button", {
         type: "button",
         class: "askx-button askx-button-secondary askx-add",
-        html: `${ICONS.plus}<span>添加快捷提问</span>`,
+        html: `${ICONS.plus}<span>${tr("添加快捷提问", doc)}</span>`,
         onclick: () => showEditor(-1)
       }));
     }
     function showEditor(index2) {
       setEditing(true);
-      const presets = settings24.get(key);
+      const presets = settings25.get(key);
       const draft2 = index2 >= 0 ? { ...presets[index2] } : { name: "", icon: "", template: "{quote}\n\n", private: false, autoSend: false };
       root.textContent = "";
-      const name = el(doc, "input", { class: "askx-input", placeholder: "例如：总结", maxlength: 12, "aria-label": "名称" });
+      const name = el(doc, "input", { class: "askx-input", placeholder: tr("例如：总结", doc), maxlength: 12, "aria-label": tr("名称", doc) });
       name.value = draft2.name;
       const picker = iconPicker(doc, layer, draft2.icon || "", (value) => {
         draft2.icon = value;
       });
       const template = createTextArea(doc, draft2.template, () => {
-      }, { rows: 5, label: "提问模板", placeholder: "{quote}\n\n你的问题" });
+      }, { rows: 5, label: tr("提问模板", doc), placeholder: tr("{quote}\n\n你的问题", doc) });
       const area = template.querySelector("textarea");
-      const save = el(doc, "button", { type: "button", class: "askx-button askx-button-primary", text: "保存" });
+      const save = el(doc, "button", { type: "button", class: "askx-button askx-button-primary", text: tr("保存", doc) });
       const sync2 = () => {
         save.disabled = !name.value.trim() || !area.value.trim();
       };
@@ -1760,26 +2048,26 @@ ${PAD}` : "";
       ]);
       save.addEventListener("click", () => {
         const next = { ...draft2, name: name.value.trim(), template: area.value };
-        const list = settings24.get(key);
+        const list = settings25.get(key);
         if (index2 >= 0) list[index2] = next;
         else list.push(next);
-        settings24.set(key, list);
+        settings25.set(key, list);
         showList();
       });
       root.append(
-        el(doc, "button", { type: "button", class: "askx-back", html: `${ICONS.chevron}<span>快捷提问</span>`, onclick: showList }),
+        el(doc, "button", { type: "button", class: "askx-back", html: `${ICONS.chevron}<span>${tr("快捷提问", doc)}</span>`, onclick: showList }),
         el(doc, "div", { class: "askx-form" }, [
-          field3("名称", name),
-          field3("图标", picker.element, "可选。显示在工具条按钮的名字前面。"),
-          field3("提问模板", template, "占位符：{quote} 带 > 的原文、{text} 原文、{url} 推文链接、{author} 作者。"),
+          field3(tr("名称", doc), name),
+          field3(tr("图标", doc), picker.element, tr("可选。显示在工具条按钮的名字前面。", doc)),
+          field3(tr("提问模板", doc), template, tr("占位符：{quote} 带 > 的原文、{text} 原文、{url} 推文链接、{author} 作者。", doc)),
           el(doc, "div", { class: "askx-form-field" }, [
-            el(doc, "div", { class: "askx-label-title", text: "选项" }),
-            option("无痕", "用 Grok 的 Private Chat 新对话提问。", "private"),
-            option("自动发送", "写入后直接发送。适合问题已经写好的提问，例如翻译。", "autoSend")
+            el(doc, "div", { class: "askx-label-title", text: tr("选项", doc) }),
+            option(tr("无痕", doc), tr("用 Grok 的 Private Chat 新对话提问。", doc), "private"),
+            option(tr("自动发送", doc), tr("写入后直接发送。适合问题已经写好的提问，例如翻译。", doc), "autoSend")
           ])
         ]),
         el(doc, "div", { class: "askx-form-actions" }, [
-          el(doc, "button", { type: "button", class: "askx-button askx-button-secondary", text: "取消", onclick: showList }),
+          el(doc, "button", { type: "button", class: "askx-button askx-button-secondary", text: tr("取消", doc), onclick: showList }),
           save
         ])
       );
@@ -1795,44 +2083,45 @@ ${PAD}` : "";
       description ? el(doc, "div", { class: "askx-label-desc", text: description }) : null
     ]);
   }
-  var row = (doc, def, control) => el(doc, "div", { class: "askx-row" }, [label(doc, def.label, def.description), control]);
-  var stacked = (doc, def, control) => el(doc, "div", { class: "askx-stacked" }, [label(doc, def.label, def.description), control]);
-  function field(doc, settings24, key, def, layer) {
-    const value = settings24.get(key);
+  var row = (doc, def, control) => el(doc, "div", { class: "askx-row" }, [label(doc, tr(def.label, doc), def.description ? tr(def.description, doc) : ""), control]);
+  var stacked = (doc, def, control) => el(doc, "div", { class: "askx-stacked" }, [label(doc, tr(def.label, doc), def.description ? tr(def.description, doc) : ""), control]);
+  function field(doc, settings25, key, def, layer) {
+    const value = settings25.get(key);
+    const fieldLabel = tr(def.label, doc);
     switch (def.type) {
       case OptionType.BOOLEAN:
-        return row(doc, def, createSwitch(doc, value, (v) => settings24.set(key, v), { label: def.label }));
+        return row(doc, def, createSwitch(doc, value, (v) => settings25.set(key, v), { label: fieldLabel }));
       case OptionType.SELECT:
-        return row(doc, def, createSelect(doc, def.options, value, (v) => settings24.set(key, v), layer));
+        return row(doc, def, createSelect(doc, def.options.map((o) => ({ ...o, label: tr(o.label, doc) })), value, (v) => settings25.set(key, v), layer));
       case OptionType.NUMBER: {
-        const input = el(doc, "input", { type: "number", min: def.min, max: def.max, class: "askx-input askx-number", "aria-label": def.label });
+        const input = el(doc, "input", { type: "number", min: def.min, max: def.max, class: "askx-input askx-number", "aria-label": fieldLabel });
         input.value = value;
         input.addEventListener("change", () => {
-          settings24.set(key, input.value);
-          input.value = settings24.get(key);
+          settings25.set(key, input.value);
+          input.value = settings25.get(key);
         });
         return row(doc, def, input);
       }
       case OptionType.SLIDER:
-        return stacked(doc, def, createSlider(doc, value, def, (v) => settings24.set(key, v)));
+        return stacked(doc, def, createSlider(doc, value, def, (v) => settings25.set(key, v)));
       case OptionType.STRING:
         if (def.multiline) {
           return stacked(doc, def, createTextArea(doc, value, (area) => {
-            settings24.set(key, area.value);
-            area.value = settings24.get(key);
-          }, { label: def.label }));
+            settings25.set(key, area.value);
+            area.value = settings25.get(key);
+          }, { label: fieldLabel }));
         }
         {
-          const input = el(doc, "input", { type: "text", class: "askx-input", placeholder: def.placeholder || "", spellcheck: "false", "aria-label": def.label });
+          const input = el(doc, "input", { type: "text", class: "askx-input", placeholder: def.placeholder ? tr(def.placeholder, doc) : "", spellcheck: "false", "aria-label": fieldLabel });
           input.value = value;
           input.addEventListener("change", () => {
-            settings24.set(key, input.value);
-            input.value = settings24.get(key);
+            settings25.set(key, input.value);
+            input.value = settings25.get(key);
           });
           return stacked(doc, def, input);
         }
       case OptionType.COMPONENT:
-        if (def.component === "presets") return stacked(doc, def, createPresetEditor(doc, settings24, key, layer));
+        if (def.component === "presets") return stacked(doc, def, createPresetEditor(doc, settings25, key, layer));
         if (typeof def.component === "function") return (def.stacked ? stacked : row)(doc, def, def.component(doc, layer));
         return null;
       default:
@@ -1850,7 +2139,7 @@ ${PAD}` : "";
           el(doc, "p", { class: "askx-dialog-desc", text: description })
         ]),
         el(doc, "div", { class: "askx-dialog-footer" }, [
-          el(doc, "button", { type: "button", class: "askx-button askx-button-secondary", text: "取消", onclick: close }),
+          el(doc, "button", { type: "button", class: "askx-button askx-button-secondary", text: tr("取消", doc), onclick: close }),
           el(doc, "button", { type: "button", class: "askx-button askx-button-danger", text: confirmText, onclick: () => {
             close();
             onConfirm();
@@ -1862,45 +2151,45 @@ ${PAD}` : "";
     return close;
   }
   function openPluginDialog(doc, layer, plugin) {
-    const settings24 = plugin.settings;
-    const entries2 = settings24 ? Object.entries(settings24.def).filter(([, d]) => !d.hidden) : [];
+    const settings25 = plugin.settings;
+    const entries2 = settings25 ? Object.entries(settings25.def).filter(([, d]) => !d.hidden) : [];
     const list = el(doc, "div", { class: "askx-settings-list" });
     const render4 = () => {
       list.textContent = "";
-      if (!entries2.length) list.appendChild(el(doc, "p", { class: "askx-paragraph", text: "这个插件没有可调的设置。" }));
+      if (!entries2.length) list.appendChild(el(doc, "p", { class: "askx-paragraph", text: tr("这个插件没有可调的设置。", doc) }));
       for (const [key, def] of entries2) {
-        const node2 = field(doc, settings24, key, def, layer);
+        const node2 = field(doc, settings25, key, def, layer);
         if (node2) list.appendChild(node2);
       }
     };
     render4();
     const close = () => box.remove();
     const dialog = el(doc, "div", { class: "askx-dialog", role: "dialog", "aria-modal": "true", "aria-label": plugin.name }, [
-      el(doc, "button", { type: "button", class: "askx-icon-btn askx-dialog-close", "aria-label": "关闭", title: "关闭", html: ICONS.close, onclick: close }),
+      el(doc, "button", { type: "button", class: "askx-icon-btn askx-dialog-close", "aria-label": tr("关闭", doc), title: tr("关闭", doc), html: ICONS.close, onclick: close }),
       el(doc, "div", { class: "askx-dialog-header" }, [
         el(doc, "h2", { class: "askx-dialog-title", text: plugin.name }),
-        el(doc, "p", { class: "askx-dialog-desc", text: plugin.description })
+        el(doc, "p", { class: "askx-dialog-desc", text: tr(plugin.description, doc) })
       ]),
       el(doc, "div", { class: "askx-separator", role: "separator" }),
       el(doc, "div", { class: "askx-field" }, [
-        el(doc, "div", { class: "askx-field-label", text: "作者" }),
+        el(doc, "div", { class: "askx-field-label", text: tr("作者", doc) }),
         el(doc, "p", { class: "askx-paragraph", text: plugin.authors.join(", ") })
       ]),
       el(doc, "div", { class: "askx-field askx-settings" }, [
-        el(doc, "div", { class: "askx-field-label", text: "设置" }),
+        el(doc, "div", { class: "askx-field-label", text: tr("设置", doc) }),
         list
       ]),
       entries2.length ? el(doc, "div", { class: "askx-dialog-footer" }, [
         el(doc, "button", {
           type: "button",
           class: "askx-button askx-button-ghost",
-          text: "重置",
+          text: tr("重置", doc),
           onclick: () => confirmDialog(doc, layer, {
-            title: "重置设置",
-            description: `把 ${plugin.name} 的设置恢复为默认值？此操作无法撤销。`,
-            confirmText: "重置",
+            title: tr("重置设置", doc),
+            description: t(`把 ${plugin.name} 的设置恢复为默认值？此操作无法撤销。`, `Reset ${plugin.name} settings to defaults? This cannot be undone.`, doc),
+            confirmText: tr("重置", doc),
             onConfirm: () => {
-              settings24.reset();
+              settings25.reset();
               render4();
             }
           })
@@ -2177,7 +2466,7 @@ ${PAD}` : "";
     const doc = area.ownerDocument;
     let hud = doc.querySelector(`.${HUD}`);
     if (!hud) {
-      hud = el(doc, "button", { type: "button", class: HUD, title: "浏览输入历史", onmousedown: (e) => e.preventDefault(), onclick: () => openPicker(doc) });
+      hud = el(doc, "button", { type: "button", class: HUD, title: tr("浏览输入历史", doc), onmousedown: (e) => e.preventDefault(), onclick: () => openPicker(doc) });
       doc.body.appendChild(hud);
     }
     hud.textContent = text;
@@ -2194,16 +2483,16 @@ ${PAD}` : "";
   }
   function historyPanel(doc, layer, { onUse } = {}) {
     const root = el(doc, "div", { class: "askx-ih-panel" });
-    const search = el(doc, "input", { type: "text", class: "askx-input", placeholder: "搜索历史", "aria-label": "搜索历史" });
+    const search = el(doc, "input", { type: "text", class: "askx-input", placeholder: tr("搜索历史", doc), "aria-label": tr("搜索历史", doc) });
     const count = el(doc, "span", { class: "askx-label-desc" });
     const clear3 = el(doc, "button", {
       type: "button",
       class: "askx-button askx-button-secondary",
-      text: "清空历史",
+      text: tr("清空历史", doc),
       onclick: () => confirmDialog(doc, layer, {
-        title: "清空输入历史",
-        description: "删除所有保存的提问？此操作无法撤销。",
-        confirmText: "清空",
+        title: tr("清空输入历史", doc),
+        description: tr("删除所有保存的提问？此操作无法撤销。", doc),
+        confirmText: tr("清空", doc),
         onConfirm: () => {
           settings.store.entries = [];
           render4();
@@ -2217,25 +2506,25 @@ ${PAD}` : "";
       const rows = all.map((text, index2) => ({ text, index: index2 })).filter((r) => !needle || r.text.toLowerCase().includes(needle)).reverse();
       search.hidden = !all.length;
       clear3.disabled = !all.length;
-      count.textContent = needle ? `${rows.length} 条匹配` : `共 ${all.length} 条`;
+      count.textContent = needle ? t(`${rows.length} 条匹配`, `${rows.length} matching`, doc) : t(`共 ${all.length} 条`, `${all.length} total`, doc);
       list.textContent = "";
       if (!rows.length) {
-        list.appendChild(el(doc, "p", { class: "askx-paragraph askx-ih-empty", text: all.length ? "没有匹配的记录。" : "还没有保存的提问。" }));
+        list.appendChild(el(doc, "p", { class: "askx-paragraph askx-ih-empty", text: tr(all.length ? "没有匹配的记录。" : "还没有保存的提问。", doc) }));
         return;
       }
       for (const r of rows) {
         const body = el(doc, "span", { class: "askx-ih-body", text: r.text });
-        const main = el(doc, "div", { class: "askx-ih-main", role: "button", tabindex: "0", title: "展开 / 收起", onclick: () => item.classList.toggle("askx-ih-open") });
+        const main = el(doc, "div", { class: "askx-ih-main", role: "button", tabindex: "0", title: tr("展开 / 收起", doc), onclick: () => item.classList.toggle("askx-ih-open") });
         main.appendChild(body);
         const actions = [
-          onUse ? el(doc, "button", { type: "button", class: "askx-card-btn", title: "使用", "aria-label": "使用", html: ICONS.cornerDownLeft, onclick: () => onUse(r.text, r.index) }) : null,
-          el(doc, "button", { type: "button", class: "askx-card-btn", title: "复制", "aria-label": "复制", html: ICONS.copy, onclick: () => {
+          onUse ? el(doc, "button", { type: "button", class: "askx-card-btn", title: tr("使用", doc), "aria-label": tr("使用", doc), html: ICONS.cornerDownLeft, onclick: () => onUse(r.text, r.index) }) : null,
+          el(doc, "button", { type: "button", class: "askx-card-btn", title: tr("复制", doc), "aria-label": tr("复制", doc), html: ICONS.copy, onclick: () => {
             try {
               void doc.defaultView.navigator.clipboard.writeText(r.text);
             } catch {
             }
           } }),
-          el(doc, "button", { type: "button", class: "askx-card-btn", title: "删除", "aria-label": "删除", html: ICONS.trash, onclick: () => {
+          el(doc, "button", { type: "button", class: "askx-card-btn", title: tr("删除", doc), "aria-label": tr("删除", doc), html: ICONS.trash, onclick: () => {
             removeEntry(r.index);
             render4();
           } })
@@ -2280,11 +2569,11 @@ ${PAD}` : "";
       area.focus();
       showHud(area, `${index2 + 1} / ${entries().length}`);
     };
-    const dialog = el(doc, "div", { class: "askx-dialog", role: "dialog", "aria-modal": "true", "aria-label": "输入历史" }, [
-      el(doc, "button", { type: "button", class: "askx-icon-btn askx-dialog-close", "aria-label": "关闭", title: "关闭", html: ICONS.close, onclick: close }),
+    const dialog = el(doc, "div", { class: "askx-dialog", role: "dialog", "aria-modal": "true", "aria-label": tr("输入历史", doc) }, [
+      el(doc, "button", { type: "button", class: "askx-icon-btn askx-dialog-close", "aria-label": tr("关闭", doc), title: tr("关闭", doc), html: ICONS.close, onclick: close }),
       el(doc, "div", { class: "askx-dialog-header" }, [
-        el(doc, "h2", { class: "askx-dialog-title", text: "输入历史" }),
-        el(doc, "p", { class: "askx-dialog-desc", text: "点一条展开全文，点“使用”放回输入框。" })
+        el(doc, "h2", { class: "askx-dialog-title", text: tr("输入历史", doc) }),
+        el(doc, "p", { class: "askx-dialog-desc", text: tr("点一条展开全文，点“使用”放回输入框。", doc) })
       ]),
       el(doc, "div", { class: "askx-separator", role: "separator" }),
       historyPanel(doc, layer, { onUse: use })
@@ -2439,7 +2728,7 @@ ${PAD}` : "";
     required: true,
     tags: ["composer"],
     askOrder: 0,
-    toolbarButtons: () => [{ id: "ask", label: "问 Grok", icon: ICONS.quote, className: "askx-main", order: 0 }],
+    toolbarButtons: () => [{ id: "ask", label: tr("问 Grok", app.doc), icon: ICONS.quote, className: "askx-main", order: 0 }],
     start() {
       toolbar = createToolbar({
         getButtons: toolbarButtons,
@@ -2535,8 +2824,15 @@ ${PAD}` : "";
     if (result.notes?.some((n) => WARNINGS.includes(n))) return true;
     return !(opts.quietWhenShown && isGrokShown(doc));
   }
-  function describe({ result, ctx: ctx2 }) {
-    if (!result.ok) return { kind: "error", text: FAILURES[result.reason] || "发送到 Grok 失败。" };
+  function describe({ result, ctx: ctx2 }, doc = app.doc) {
+    if (!result.ok) return { kind: "error", text: tr(FAILURES[result.reason] || "发送到 Grok 失败。", doc) };
+    if (isEn(doc)) {
+      const where2 = result.private ? "Private Chat" : ctx2.plan.newChat && !result.followUp ? "new chat" : "current chat";
+      let text2 = result.sent ? `Sent to Grok in ${where2}.` : `Inserted into Grok ${where2}.`;
+      if (result.notes?.includes("private-unavailable")) text2 += " (Private mode unavailable)";
+      if (result.notes?.includes("send-failed")) text2 += " (Auto-send failed; please send manually)";
+      return { kind: result.private ? "private" : "info", text: text2 };
+    }
     const where = result.private ? "无痕对话" : ctx2.plan.newChat && !result.followUp ? "新对话" : "当前对话";
     let text = result.sent ? `已在${where}中发送给 Grok。` : `已写入 Grok ${where}。`;
     if (result.notes?.includes("private-unavailable")) text += "（无痕切换失败）";
@@ -2563,7 +2859,7 @@ ${PAD}` : "";
       const close = doc.createElement("button");
       close.type = "button";
       close.className = "askx-toast-close";
-      close.setAttribute("aria-label", "关闭");
+      close.setAttribute("aria-label", tr("关闭", doc));
       close.textContent = "×";
       close.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -2690,7 +2986,7 @@ ${PAD}` : "";
         pending = 0;
         if (!button.isConnected || isDisabled(button)) return;
         button.click();
-        showToast("Grok 连接已断开，已自动重新连接。", "info", doc);
+        showToast(tr("Grok 连接已断开，已自动重新连接。", doc), "info", doc);
       }, waitMs);
       return "scheduled";
     }
@@ -2755,7 +3051,7 @@ ${PAD}` : "";
       pending2 = view.setTimeout(() => {
         if (!button.isConnected) return;
         button.click();
-        showToast("Grok 回复出错，已自动重试一次。", "info", doc);
+        showToast(tr("Grok 回复出错，已自动重试一次。", doc), "info", doc);
       }, Math.max(1, settings4.store.delay) * 1e3);
       return "scheduled";
     }
@@ -3869,7 +4165,7 @@ ${PAD}` : "";
     enabledByDefault: true,
     settings: settings11,
     askOrder: 40,
-    toolbarButtons: () => [{ id: "follow-up", label: "追问", icon: ICONS.followUp, className: "askx-main", contexts: ["grok"], order: 0 }],
+    toolbarButtons: () => [{ id: "follow-up", label: tr("追问", app.doc), icon: ICONS.followUp, className: "askx-main", contexts: ["grok"], order: 0 }],
     onAsk(ctx2) {
       if (ctx2.trigger.id === "follow-up") ctx2.template = settings11.store.template;
     }
@@ -3938,8 +4234,8 @@ ${PAD}` : "";
         view.removeEventListener("scroll", onGrokScroll);
         onGrokScroll = null;
       }
-      for (const [el2, t] of scrollTimers) {
-        view.clearTimeout(t);
+      for (const [el2, t2] of scrollTimers) {
+        view.clearTimeout(t2);
         el2.removeAttribute(SCROLL_MARK);
       }
       scrollTimers.clear();
@@ -4146,9 +4442,9 @@ ${PAD}` : "";
     el2.removeAttribute(SOURCE2);
     el2.classList.add(VIEW2);
     let changed = false;
-    for (const t of [...transforms.values()].sort((a, b) => a.order - b.order)) {
+    for (const t2 of [...transforms.values()].sort((a, b) => a.order - b.order)) {
       try {
-        changed = t.apply(doc, el2, text) || changed;
+        changed = t2.apply(doc, el2, text) || changed;
       } catch (error) {
         console.error("[Ask X] message transform failed", error);
       }
@@ -4554,7 +4850,7 @@ ${PAD}` : "";
     meta.className = `${RAIL}-meta`;
     const list = doc.createElement("ul");
     list.className = `${RAIL}-list`;
-    list.setAttribute("aria-label", "消息导航");
+    list.setAttribute("aria-label", tr("消息导航", doc));
     panel.append(meta, list);
     rail.append(panel, ticks);
     const entry = { rail, ticks, panel, meta, list, items: [], key: "" };
@@ -4584,7 +4880,7 @@ ${PAD}` : "";
       tick2.type = "button";
       tick2.className = `${RAIL}-tick ${RAIL}-tick-${m.role === "user" ? "user" : "asst"}`;
       tick2.dataset.index = String(i);
-      tick2.setAttribute("aria-label", `跳到第 ${i + 1} 条，共 ${items.length} 条`);
+      tick2.setAttribute("aria-label", t(`跳到第 ${i + 1} 条，共 ${items.length} 条`, `Jump to message ${i + 1} of ${items.length}`, doc));
       entry.ticks.appendChild(tick2);
       const li = doc.createElement("li");
       const line = doc.createElement("button");
@@ -4596,7 +4892,7 @@ ${PAD}` : "";
       emoji.textContent = m.role === "user" ? "❓" : "🤖";
       const label3 = doc.createElement("span");
       label3.className = `${RAIL}-label`;
-      label3.textContent = m.text || "（无文字）";
+      label3.textContent = m.text || tr("（无文字）", doc);
       line.append(emoji, label3);
       li.appendChild(line);
       entry.list.appendChild(li);
@@ -4717,9 +5013,9 @@ ${PAD}` : "";
         style.textContent = CSS4;
         (doc.head || doc.documentElement).appendChild(style);
       }
-      stopTheme = watchTheme(doc, (t) => {
-        theme = t;
-        for (const { rail } of rails.values()) rail.dataset.theme = t;
+      stopTheme = watchTheme(doc, (t2) => {
+        theme = t2;
+        for (const { rail } of rails.values()) rail.dataset.theme = t2;
       });
       schedule3 = timeThrottle(view, () => refresh(doc), 150);
       reposition = frameThrottle(view, placeAll);
@@ -4904,7 +5200,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
       bar = doc.createElement("div");
       bar.className = BAR;
       bar.setAttribute("role", "group");
-      bar.setAttribute("aria-label", "Grok 模型");
+      bar.setAttribute("aria-label", tr("Grok 模型", doc));
       bar.addEventListener("mousedown", (e) => e.preventDefault());
       doc.body.appendChild(bar);
     }
@@ -4987,8 +5283,8 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
       };
       onTransition = (event) => {
         if (!isGrokShown(doc)) return;
-        const t = event.target;
-        if (t?.nodeType === 1 && (t.closest?.("#layers") || t.querySelector?.(DRAWER))) render3(doc);
+        const t2 = event.target;
+        if (t2?.nodeType === 1 && (t2.closest?.("#layers") || t2.querySelector?.(DRAWER))) render3(doc);
       };
       doc.defaultView.addEventListener("resize", onScroll2);
       doc.addEventListener("scroll", onScroll2, { capture: true, passive: true });
@@ -5040,7 +5336,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
       type: OptionType.COMPONENT,
       label: "试听",
       description: "播放一次当前的提示音。",
-      component: (doc) => el(doc, "button", { type: "button", class: "askx-button askx-button-secondary", text: "试听", onclick: () => {
+      component: (doc) => el(doc, "button", { type: "button", class: "askx-button askx-button-secondary", text: tr("试听", doc), onclick: () => {
         unlock();
         void playSound();
       } })
@@ -5172,7 +5468,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     const done = { sound: false, notification: false, toast: false };
     const extra = toastOptions(doc);
     if (settings16.store.toast && !isGrokShown(doc) && (!doc.hidden || extra?.whileHidden)) {
-      const toast = showToast("Grok 回复完成，点这里查看。", "info", doc, { ...extra || {}, onClick: reveal });
+      const toast = showToast(tr("Grok 回复完成，点这里查看。", doc), "info", doc, { ...extra || {}, onClick: reveal });
       toast.dataset.replyDone = "";
       done.toast = true;
     }
@@ -5182,7 +5478,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
       done.sound = true;
     }
     if (settings16.store.browserNotification && typeof GM_notification === "function") {
-      GM_notification({ title: "Grok", text: "回复完成。", silent: true, onclick: reveal });
+      GM_notification({ title: "Grok", text: tr("回复完成。", doc), silent: true, onclick: reveal });
       done.notification = true;
     }
     return done;
@@ -5264,7 +5560,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
       drawer.appendChild(badge2);
     }
     if (badge2.dataset.state !== show) badge2.dataset.state = show;
-    badge2.title = { streaming: "Grok 正在回复", done: "Grok 回复完成", error: "Grok 回复失败" }[show];
+    badge2.title = tr({ streaming: "Grok 正在回复", done: "Grok 回复完成", error: "Grok 回复失败" }[show], doc);
     return show;
   }
   function onStream2(detail, doc = app.doc) {
@@ -5368,7 +5664,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     askOrder: 20,
     toolbarButtons: () => [{
       id: "private",
-      label: "无痕问 Grok",
+      label: tr("无痕问 Grok", app.doc),
       icon: settings18.store.icon === "askx" ? ICONS.ghost : ICONS.ghostNative,
       className: "askx-ghost",
       order: 10
@@ -5404,8 +5700,8 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
         void ask(selection || { text: "" }, trigger);
       };
       ids = [
-        GM_registerMenuCommand("问 Grok（当前划词）", run({ id: "ask" })),
-        GM_registerMenuCommand("无痕问 Grok（当前划词）", run({ id: "private" }))
+        GM_registerMenuCommand(tr("问 Grok（当前划词）", app.doc), run({ id: "ask" })),
+        GM_registerMenuCommand(tr("无痕问 Grok（当前划词）", app.doc), run({ id: "private" }))
       ];
     },
     stop() {
@@ -6103,7 +6399,7 @@ ${prompt}` : "{url}";
     // private chat would have to start over.
     toolbarButtons: () => settings21.store.presets.map((preset, index2) => ({
       id: "preset",
-      label: `${preset.name}${preset.private ? "（无痕）" : ""}`,
+      label: `${preset.name}${preset.private ? t("（无痕）", " (Private)", app.doc) : ""}`,
       text: preset.name,
       iconUrl: iconUrlKind(preset.icon) === "invalid" ? "" : preset.icon,
       className: settings21.store.showLabels ? "askx-prompt" : "askx-prompt askx-icon-only",
@@ -6146,7 +6442,7 @@ ${prompt}` : "{url}";
   });
 
   // src/meta-info.js
-  var META = { name: "Ask X", version: "1.25.0", release: "20261219" };
+  var META = { name: "Ask X", version: "1.26.0", release: "20261219" };
 
   // src/ui/settingsModal.js
   var CATEGORIES = [
@@ -6184,19 +6480,19 @@ ${prompt}` : "{url}";
     });
     const spacer = () => el(doc, "span", { class: "askx-card-btn askx-card-spacer", "aria-hidden": "true" });
     const controls = [
-      iconButton(starred ? ICONS.starFilled : ICONS.star, starred ? "取消收藏" : "收藏", starred ? "askx-active" : "", () => {
+      iconButton(starred ? ICONS.starFilled : ICONS.star, tr(starred ? "取消收藏" : "收藏", doc), starred ? "askx-active" : "", () => {
         manager.toggleStar(plugin.name);
         onChange();
       }),
-      plugin.required ? spacer() : iconButton(pinned ? ICONS.pinFilled : ICONS.pin, pinned ? "取消置顶" : "置顶", pinned ? "askx-active" : "", () => {
+      plugin.required ? spacer() : iconButton(pinned ? ICONS.pinFilled : ICONS.pin, tr(pinned ? "取消置顶" : "置顶", doc), pinned ? "askx-active" : "", () => {
         manager.togglePin(plugin.name);
         onChange();
       }),
-      plugin.settings ? iconButton(ICONS.sliders, "设置", "askx-card-config", () => onConfig(plugin)) : spacer(),
+      plugin.settings ? iconButton(ICONS.sliders, tr("设置", doc), "askx-card-config", () => onConfig(plugin)) : spacer(),
       createSwitch(doc, enabled, () => {
         manager.toggle(plugin.name);
         onChange();
-      }, { label: `启用 ${plugin.name}`, disabled: plugin.required })
+      }, { label: t(`启用 ${plugin.name}`, `Enable ${plugin.name}`, doc), disabled: plugin.required })
     ];
     return el(doc, "div", { class: `askx-card${plugin.required ? " askx-card-required" : ""}`, "data-plugin": plugin.name }, [
       el(doc, "div", { class: "askx-card-body" }, [
@@ -6204,11 +6500,11 @@ ${prompt}` : "{url}";
           el(doc, "div", { class: "askx-card-name" }, [
             el(doc, "span", { class: "askx-card-icon", html: plugin.icon || ICONS.plug }),
             el(doc, "span", { class: "askx-card-title", text: plugin.name, title: plugin.name }),
-            plugin.required ? el(doc, "span", { class: "askx-card-badge", title: "Ask X 运行必需的插件", html: ICONS.info }) : null
+            plugin.required ? el(doc, "span", { class: "askx-card-badge", title: tr("Ask X 运行必需的插件", doc), html: ICONS.info }) : null
           ]),
           el(doc, "div", { class: "askx-card-controls" }, controls)
         ]),
-        el(doc, "div", { class: "askx-card-desc", text: plugin.description })
+        el(doc, "div", { class: "askx-card-desc", text: tr(plugin.description, doc) })
       ]),
       el(doc, "div", { class: "askx-card-separator" }),
       el(doc, "div", { class: "askx-card-footer" }, [el(doc, "span", { class: "askx-card-author", text: plugin.authors.join(", ") })])
@@ -6224,12 +6520,13 @@ ${prompt}` : "{url}";
     const root = el(doc, "div", { class: "askx-tab askx-plugins" });
     const tabs = el(doc, "div", { class: "askx-plugins-tabs", role: "tablist" });
     const list = el(doc, "div", { class: "askx-plugins-list" });
-    const search = el(doc, "input", { type: "text", class: "askx-input askx-search", placeholder: `搜索 ${all.length} 个插件…`, "aria-label": "搜索插件" });
+    const search = el(doc, "input", { type: "text", class: "askx-input askx-search", placeholder: t(`搜索 ${all.length} 个插件…`, `Search ${all.length} plugins…`, doc), "aria-label": tr("搜索插件", doc) });
     search.addEventListener("input", () => {
       state2.search = search.value;
       renderList();
     });
-    const filter = createSelect(doc, FILTERS, state2.filter, (v) => {
+    const filters = FILTERS.map((f) => ({ ...f, label: tr(f.label, doc) }));
+    const filter = createSelect(doc, filters, state2.filter, (v) => {
       state2.filter = v;
       renderList();
     }, layer, { className: "askx-filter" });
@@ -6247,7 +6544,7 @@ ${prompt}` : "{url}";
           role: "tab",
           class: `askx-plugins-tab${state2.category === c.id ? " askx-plugins-tab-active" : ""}`,
           "aria-selected": String(state2.category === c.id),
-          text: c.label,
+          text: tr(c.label, doc),
           onclick: () => {
             state2.category = c.id;
             renderTabs();
@@ -6258,7 +6555,7 @@ ${prompt}` : "{url}";
     }
     function renderList() {
       const q = state2.search.trim().toLowerCase();
-      const match = (p) => inCategory(p) && (!q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)) && (state2.filter === "all" || state2.filter === "enabled" === manager.isEnabled(p.name));
+      const match = (p) => inCategory(p) && (!q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q) || tr(p.description, doc).toLowerCase().includes(q)) && (state2.filter === "all" || state2.filter === "enabled" === manager.isEnabled(p.name));
       const byPin = (a, b) => Number(manager.isPinned(b.name)) - Number(manager.isPinned(a.name));
       const user = all.filter((p) => !p.required && match(p)).sort(byPin);
       const required = all.filter((p) => p.required && match(p));
@@ -6271,7 +6568,7 @@ ${prompt}` : "{url}";
       }
       fitList?.();
       if (!user.length && !required.length) {
-        const hint = q ? "没有匹配的插件。" : state2.category === "favorites" ? "还没有收藏。点插件上的星标收藏到这里。" : "这个分类下没有插件。";
+        const hint = tr(q ? "没有匹配的插件。" : state2.category === "favorites" ? "还没有收藏。点插件上的星标收藏到这里。" : "这个分类下没有插件。", doc);
         list.appendChild(el(doc, "p", { class: "askx-empty", text: hint }));
       }
     }
@@ -6280,8 +6577,8 @@ ${prompt}` : "{url}";
     renderList();
     root.append(
       el(doc, "div", { class: "askx-tab-header" }, [
-        el(doc, "h2", { class: "askx-tab-title", text: "插件" }),
-        el(doc, "span", { class: "askx-tab-info", title: "开关功能，点调节图标设置插件。改动即时生效。", html: ICONS.info })
+        el(doc, "h2", { class: "askx-tab-title", text: tr("插件", doc) }),
+        el(doc, "span", { class: "askx-tab-info", title: tr("开关功能，点调节图标设置插件。改动即时生效。", doc), html: ICONS.info })
       ]),
       tabs,
       el(doc, "div", { class: "askx-search-bar" }, [search, filter]),
@@ -6293,19 +6590,38 @@ ${prompt}` : "{url}";
     return root;
   }
   function aboutTab(doc, manager, layer, rerender) {
+    const settingsPlugin = manager.plugins.Settings;
+    const langDef = settingsPlugin?.settings?.def?.language;
+    const langRow = langDef ? el(doc, "div", { class: "askx-row" }, [
+      el(doc, "div", { class: "askx-label" }, [
+        el(doc, "div", { class: "askx-label-title", text: tr(langDef.label, doc) }),
+        el(doc, "div", { class: "askx-label-desc", text: tr(langDef.description, doc) })
+      ]),
+      createSelect(
+        doc,
+        langDef.options.map((o) => ({ ...o, label: tr(o.label, doc) })),
+        settingsPlugin.settings.get("language"),
+        (v) => {
+          settingsPlugin.settings.set("language", v);
+          rerender();
+        },
+        layer
+      )
+    ]) : null;
     return el(doc, "div", { class: "askx-tab askx-about" }, [
-      el(doc, "div", { class: "askx-tab-header" }, [el(doc, "h2", { class: "askx-tab-title", text: "关于" })]),
+      el(doc, "div", { class: "askx-tab-header" }, [el(doc, "h2", { class: "askx-tab-title", text: tr("关于", doc) })]),
       el(doc, "p", { class: "askx-paragraph", text: `${META.name} · v${META.version} · ${META.release}` }),
-      el(doc, "p", { class: "askx-paragraph", text: "在 X 上划词问 Grok 小窗。每个功能都是一个插件，可单独开关和设置。" }),
+      el(doc, "p", { class: "askx-paragraph", text: tr("在 X 上划词问 Grok 小窗。每个功能都是一个插件，可单独开关和设置。", doc) }),
+      langRow,
       el(doc, "div", { class: "askx-about-actions" }, [
         el(doc, "button", {
           type: "button",
           class: "askx-button askx-button-secondary",
-          text: "重置全部设置",
+          text: tr("重置全部设置", doc),
           onclick: () => confirmDialog(doc, layer, {
-            title: "重置全部设置",
-            description: "恢复所有插件的开关和设置为默认值，并清空收藏和置顶？此操作无法撤销。",
-            confirmText: "重置",
+            title: tr("重置全部设置", doc),
+            description: tr("恢复所有插件的开关和设置为默认值，并清空收藏和置顶？此操作无法撤销。", doc),
+            confirmText: tr("重置", doc),
             onConfirm: () => {
               manager.resetAll();
               rerender();
@@ -6327,14 +6643,21 @@ ${prompt}` : "{url}";
       html: `${icon2}<span>${text}</span>`,
       onclick: () => show(id)
     });
-    const nav = el(doc, "nav", { class: "askx-nav", "aria-label": "Ask X 设置" });
+    const nav = el(doc, "nav", { class: "askx-nav", "aria-label": tr("Ask X 设置", doc) });
+    const closeBtn = el(doc, "button", { type: "button", class: "askx-icon-btn askx-dialog-close", "aria-label": tr("关闭", doc), title: tr("关闭", doc), html: ICONS.close, onclick: () => close() });
     function show(id) {
       current2 = id;
+      const settingsLabel = tr("Ask X 设置", doc);
+      const closeLabel = tr("关闭", doc);
+      nav.setAttribute("aria-label", settingsLabel);
+      dialog.setAttribute("aria-label", settingsLabel);
+      closeBtn.setAttribute("aria-label", closeLabel);
+      closeBtn.title = closeLabel;
       nav.textContent = "";
       nav.append(
         el(doc, "div", { class: "askx-nav-group", text: "Ask X" }),
-        navItem("plugins", "插件", ICONS.plug),
-        navItem("about", "关于", ICONS.info)
+        navItem("plugins", tr("插件", doc), ICONS.plug),
+        navItem("about", tr("关于", doc), ICONS.info)
       );
       pane.textContent = "";
       pane.appendChild(id === "about" ? aboutTab(doc, manager, layer, () => show("about")) : pluginsTab(doc, manager, layer));
@@ -6354,10 +6677,10 @@ ${prompt}` : "{url}";
       if (modals.length) modals[modals.length - 1].remove();
       else close();
     };
-    const dialog = el(doc, "div", { class: "askx-settings-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Ask X 设置" }, [
+    const dialog = el(doc, "div", { class: "askx-settings-dialog", role: "dialog", "aria-modal": "true", "aria-label": tr("Ask X 设置", doc) }, [
       nav,
       el(doc, "div", { class: "askx-main" }, [
-        el(doc, "button", { type: "button", class: "askx-icon-btn askx-dialog-close", "aria-label": "关闭", title: "关闭", html: ICONS.close, onclick: close }),
+        closeBtn,
         pane
       ])
     ]);
@@ -6365,6 +6688,7 @@ ${prompt}` : "{url}";
       if (e.target === overlay) close();
     } }, [dialog]);
     layer.appendChild(overlay);
+    layer.addEventListener("askx-rerender", () => show(current2));
     layer.addEventListener("mousedown", (e) => {
       if (!e.target.closest(".askx-select-content, .askx-select, .askx-icon-trigger")) layer.dispatchEvent(new doc.defaultView.Event("askx-close-popups"));
     });
@@ -6378,6 +6702,19 @@ ${prompt}` : "{url}";
   }
 
   // src/plugins/settings.js
+  var settings23 = definePluginSettings({
+    language: {
+      type: OptionType.SELECT,
+      label: "界面语言",
+      description: "默认跟随 X 页面语言自动切换中/英文，也可手动锁定。",
+      options: [
+        { value: "auto", label: "跟随 X（自动）" },
+        { value: "zh", label: "简体中文" },
+        { value: "en", label: "English" }
+      ],
+      default: "auto"
+    }
+  });
   var open = () => openSettings(app.manager, app.doc);
   var SETTINGS_BTN_CLASS = "askx-header-settings-btn";
   var SETTINGS_STYLE_ID = "askx-settings-entry-style";
@@ -6402,16 +6739,19 @@ ${prompt}` : "{url}";
       while (anchor.parentElement && anchor.parentElement !== root && anchor.parentElement.children.length === 1) {
         anchor = anchor.parentElement;
       }
+      const label3 = tr("Ask X 设置", doc);
       const existing = anchor.previousElementSibling?.classList?.contains(SETTINGS_BTN_CLASS) ? anchor.previousElementSibling : null;
       if (existing) {
+        existing.setAttribute("aria-label", label3);
+        existing.title = label3;
         active.add(existing);
         continue;
       }
       const btn = doc.createElement("button");
       btn.type = "button";
       btn.className = SETTINGS_BTN_CLASS;
-      btn.setAttribute("aria-label", "Ask X 设置");
-      btn.title = "Ask X 设置";
+      btn.setAttribute("aria-label", label3);
+      btn.title = label3;
       btn.innerHTML = ICONS.settings;
       btn.addEventListener("click", (event) => {
         event.preventDefault();
@@ -6432,13 +6772,18 @@ ${prompt}` : "{url}";
     icon: ICONS.settings,
     required: true,
     tags: ["developer"],
+    settings: settings23,
+    onSettingsChange() {
+      const doc = app.doc;
+      syncSettingsButtons(doc);
+      doc.querySelector(".askx-layer")?.dispatchEvent(new doc.defaultView.Event("askx-rerender"));
+    },
     start() {
       const doc = app.doc;
-      if (typeof GM_registerMenuCommand === "function") GM_registerMenuCommand("Ask X 设置", open);
+      if (typeof GM_registerMenuCommand === "function") GM_registerMenuCommand(tr("Ask X 设置", doc), open);
       doc.addEventListener("askx:settings", open);
       addStyle(doc, SETTINGS_STYLE_ID, SETTINGS_ENTRY_CSS);
       stopSettingsWatch = watchGrok(doc, syncSettingsButtons);
-      syncSettingsButtons(doc);
     },
     stop() {
       const doc = app.doc;
@@ -6454,7 +6799,7 @@ ${prompt}` : "{url}";
   var QUOTE = "askx-uq";
   var MARK10 = "askx-uq-mark";
   var STYLE_ID22 = "askx-user-quotes";
-  var settings23 = definePluginSettings({
+  var settings24 = definePluginSettings({
     italic: {
       type: OptionType.BOOLEAN,
       label: "斜体",
@@ -6472,10 +6817,10 @@ ${prompt}` : "{url}";
     return [
       // One box per quote line, so the bar runs down every wrapped line.
       // min-height keeps the bar on blank lines inside a multi-paragraph quote.
-      `.${QUOTE}{display:inline-block;max-width:100%;min-height:1.3em;vertical-align:top;box-sizing:border-box;border-left:3px solid rgb(113,118,123);padding-left:8px;font-style:${settings23.store.italic ? "italic" : "inherit"}}`,
+      `.${QUOTE}{display:inline-block;max-width:100%;min-height:1.3em;vertical-align:top;box-sizing:border-box;border-left:3px solid rgb(113,118,123);padding-left:8px;font-style:${settings24.store.italic ? "italic" : "inherit"}}`,
       // The ">" stays in the text (copying keeps it) but takes no space.
       `.${MARK10}{font-size:0;line-height:0;font-style:normal;user-select:text}`,
-      settings23.store.quotes ? `.${QUOTE}-text::before{content:"\\201C"}.${QUOTE}-text::after{content:"\\201D"}` : ""
+      settings24.store.quotes ? `.${QUOTE}-text::before{content:"\\201C"}.${QUOTE}-text::after{content:"\\201D"}` : ""
     ].join("\n");
   }
   function applyStyle(doc = app.doc) {
@@ -6540,7 +6885,7 @@ ${prompt}` : "{url}";
     icon: ICONS.userQuotes,
     tags: ["messages"],
     enabledByDefault: true,
-    settings: settings23,
+    settings: settings24,
     start() {
       applyStyle();
       setTransform("quotes", transform2);

@@ -575,3 +575,42 @@ test('AutoReconnect: detects disconnected banner in drawer/page, clicks once per
   btn4.remove();
   assert.equal(reconnectCheck(doc, 70_000), null);
 });
+
+test('i18n: adapts UI to X <html lang> (EN / ZH) and respects Settings.language override', async () => {
+  const { localeOf, tr } = await import('../src/i18n.js');
+  const { openSettings } = await import('../src/ui/settingsModal.js');
+  const { describe } = await import('../src/plugins/toasts.js');
+
+  const dom = new JSDOM('<!doctype html><html lang="en"><body></body></html>', { url: 'https://x.com/home', pretendToBeVisual: true });
+  windows.push(dom.window);
+  const doc = dom.window.document;
+  const manager = setupManager(doc);
+
+  assert.equal(localeOf(doc), 'en');
+  assert.equal(toolbarButtons().find((b) => b.id === 'ask').label, 'Ask Grok');
+  assert.equal(toolbarButtons().find((b) => b.id === 'private').label, 'Ask Grok privately');
+  assert.equal(describe({ result: { ok: true, private: false, notes: [] }, ctx: { plan: { newChat: true } } }, doc).text, 'Inserted into Grok new chat.');
+
+  // Every plugin description must have an English translation when lang="en".
+  for (const name of manager.order) {
+    const desc = tr(manager.plugins[name].description, doc);
+    assert.ok(!/[\u4e00-\u9fff]/.test(desc), `missing English description for ${name}: ${desc}`);
+  }
+
+  const ui = openSettings(manager, doc);
+  assert.equal(doc.querySelector('.askx-tab-title').textContent, 'Plugins');
+  assert.ok([...doc.querySelectorAll('.askx-plugins-tab')].some((b) => b.textContent === 'Favorites'));
+
+  // Manual override to zh re-renders modal in Chinese immediately.
+  manager.start(manager.plugins.Settings);
+  manager.plugins.Settings.settings.set('language', 'zh');
+  assert.equal(localeOf(doc), 'zh');
+  assert.equal(doc.querySelector('.askx-tab-title').textContent, '插件');
+
+  // Back to auto with zh-Hans page language stays zh.
+  doc.documentElement.lang = 'zh-Hans';
+  manager.plugins.Settings.settings.set('language', 'auto');
+  assert.equal(localeOf(doc), 'zh');
+  manager.stop(manager.plugins.Settings);
+  ui.close();
+});

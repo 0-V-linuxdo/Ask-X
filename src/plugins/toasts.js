@@ -2,6 +2,7 @@ import { on } from '../api/events.js';
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
 import { isGrokShown } from '../grok.js';
+import { isEn, tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 
 const DURATION_MS = 2_600;
@@ -37,8 +38,15 @@ export function needsToast({ result }, doc = app.doc, opts = settings.store) {
   return !(opts.quietWhenShown && isGrokShown(doc));
 }
 
-export function describe({ result, ctx }) {
-  if (!result.ok) return { kind: 'error', text: FAILURES[result.reason] || '发送到 Grok 失败。' };
+export function describe({ result, ctx }, doc = app.doc) {
+  if (!result.ok) return { kind: 'error', text: tr(FAILURES[result.reason] || '发送到 Grok 失败。', doc) };
+  if (isEn(doc)) {
+    const where = result.private ? 'Private Chat' : (ctx.plan.newChat && !result.followUp ? 'new chat' : 'current chat');
+    let text = result.sent ? `Sent to Grok in ${where}.` : `Inserted into Grok ${where}.`;
+    if (result.notes?.includes('private-unavailable')) text += ' (Private mode unavailable)';
+    if (result.notes?.includes('send-failed')) text += ' (Auto-send failed; please send manually)';
+    return { kind: result.private ? 'private' : 'info', text };
+  }
   const where = result.private ? '无痕对话' : (ctx.plan.newChat && !result.followUp ? '新对话' : '当前对话');
   let text = result.sent ? `已在${where}中发送给 Grok。` : `已写入 Grok ${where}。`;
   if (result.notes?.includes('private-unavailable')) text += '（无痕切换失败）';
@@ -68,7 +76,7 @@ export function showToast(text, kind = 'info', doc = app.doc, { duration = DURAT
     const close = doc.createElement('button');
     close.type = 'button';
     close.className = 'askx-toast-close';
-    close.setAttribute('aria-label', '关闭');
+    close.setAttribute('aria-label', tr('关闭', doc));
     close.textContent = '×';
     close.addEventListener('click', (event) => { event.stopPropagation(); node.remove(); });
     node.appendChild(close);

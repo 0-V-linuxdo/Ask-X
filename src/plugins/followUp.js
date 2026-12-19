@@ -4,6 +4,8 @@
 // private chat and never sends by itself.
 
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
+import { app } from '../app.js';
+import { tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 
 export const DEFAULT_FOLLOW_UP = '{quote}\n\n';
@@ -26,7 +28,7 @@ export default definePlugin({
   enabledByDefault: true,
   settings,
   askOrder: 40,
-  toolbarButtons: () => [{ id: 'follow-up', label: '追问', icon: ICONS.followUp, className: 'askx-main', contexts: ['grok'], order: 0 }],
+  toolbarButtons: () => [{ id: 'follow-up', label: tr('追问', app.doc), icon: ICONS.followUp, className: 'askx-main', contexts: ['grok'], order: 0 }],
   onAsk(ctx) {
     if (ctx.trigger.id === 'follow-up') ctx.template = settings.store.template;
   }

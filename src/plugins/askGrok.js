@@ -6,6 +6,7 @@ import { definePlugin } from '../api/plugins.js';
 import { app } from '../app.js';
 import { askGrok, getComposer, sendPrompt, writePrompt } from '../drawer.js';
 import { rootOf } from '../grok.js';
+import { tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { findPostSource } from '../source.js';
 import { DEFAULT_TEMPLATE, appendPrompt, cleanSelection, renderTemplate } from '../text.js';
@@ -109,7 +110,7 @@ export default definePlugin({
   required: true,
   tags: ['composer'],
   askOrder: 0,
-  toolbarButtons: () => [{ id: 'ask', label: '问 Grok', icon: ICONS.quote, className: 'askx-main', order: 0 }],
+  toolbarButtons: () => [{ id: 'ask', label: tr('问 Grok', app.doc), icon: ICONS.quote, className: 'askx-main', order: 0 }],
   start() {
     toolbar = createToolbar({
       getButtons: toolbarButtons,

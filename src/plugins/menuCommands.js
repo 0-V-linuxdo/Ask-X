@@ -1,5 +1,6 @@
 import { definePlugin } from '../api/plugins.js';
 import { app } from '../app.js';
+import { tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { currentSelection } from '../toolbar.js';
 import { ask } from './askGrok.js';
@@ -20,8 +21,8 @@ export default definePlugin({
       void ask(selection || { text: '' }, trigger);
     };
     ids = [
-      GM_registerMenuCommand('问 Grok（当前划词）', run({ id: 'ask' })),
-      GM_registerMenuCommand('无痕问 Grok（当前划词）', run({ id: 'private' }))
+      GM_registerMenuCommand(tr('问 Grok（当前划词）', app.doc), run({ id: 'ask' })),
+      GM_registerMenuCommand(tr('无痕问 Grok（当前划词）', app.doc), run({ id: 'private' }))
     ];
   },
   stop() {

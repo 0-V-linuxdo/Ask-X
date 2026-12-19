@@ -2,6 +2,7 @@
 // name + description, separator, 作者, 设置 (one row per option), 重置.
 
 import { OptionType } from '../api/plugins.js';
+import { t, tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { createSelect, createSlider, createSwitch, createTextArea } from './controls.js';
 import { el } from './dom.js';
@@ -15,18 +16,19 @@ function label(doc, title, description) {
   ]);
 }
 
-const row = (doc, def, control) => el(doc, 'div', { class: 'askx-row' }, [label(doc, def.label, def.description), control]);
-const stacked = (doc, def, control) => el(doc, 'div', { class: 'askx-stacked' }, [label(doc, def.label, def.description), control]);
+const row = (doc, def, control) => el(doc, 'div', { class: 'askx-row' }, [label(doc, tr(def.label, doc), def.description ? tr(def.description, doc) : ''), control]);
+const stacked = (doc, def, control) => el(doc, 'div', { class: 'askx-stacked' }, [label(doc, tr(def.label, doc), def.description ? tr(def.description, doc) : ''), control]);
 
 function field(doc, settings, key, def, layer) {
   const value = settings.get(key);
+  const fieldLabel = tr(def.label, doc);
   switch (def.type) {
     case OptionType.BOOLEAN:
-      return row(doc, def, createSwitch(doc, value, (v) => settings.set(key, v), { label: def.label }));
+      return row(doc, def, createSwitch(doc, value, (v) => settings.set(key, v), { label: fieldLabel }));
     case OptionType.SELECT:
-      return row(doc, def, createSelect(doc, def.options, value, (v) => settings.set(key, v), layer));
+      return row(doc, def, createSelect(doc, def.options.map((o) => ({ ...o, label: tr(o.label, doc) })), value, (v) => settings.set(key, v), layer));
     case OptionType.NUMBER: {
-      const input = el(doc, 'input', { type: 'number', min: def.min, max: def.max, class: 'askx-input askx-number', 'aria-label': def.label });
+      const input = el(doc, 'input', { type: 'number', min: def.min, max: def.max, class: 'askx-input askx-number', 'aria-label': fieldLabel });
       input.value = value;
       input.addEventListener('change', () => { settings.set(key, input.value); input.value = settings.get(key); });
       return row(doc, def, input);
@@ -38,10 +40,10 @@ function field(doc, settings, key, def, layer) {
         return stacked(doc, def, createTextArea(doc, value, (area) => {
           settings.set(key, area.value);
           area.value = settings.get(key);
-        }, { label: def.label }));
+        }, { label: fieldLabel }));
       }
       {
-        const input = el(doc, 'input', { type: 'text', class: 'askx-input', placeholder: def.placeholder || '', spellcheck: 'false', 'aria-label': def.label });
+        const input = el(doc, 'input', { type: 'text', class: 'askx-input', placeholder: def.placeholder ? tr(def.placeholder, doc) : '', spellcheck: 'false', 'aria-label': fieldLabel });
         input.value = value;
         input.addEventListener('change', () => { settings.set(key, input.value); input.value = settings.get(key); });
         return stacked(doc, def, input);
@@ -64,7 +66,7 @@ export function confirmDialog(doc, layer, { title, description, confirmText, onC
         el(doc, 'p', { class: 'askx-dialog-desc', text: description })
       ]),
       el(doc, 'div', { class: 'askx-dialog-footer' }, [
-        el(doc, 'button', { type: 'button', class: 'askx-button askx-button-secondary', text: '取消', onclick: close }),
+        el(doc, 'button', { type: 'button', class: 'askx-button askx-button-secondary', text: tr('取消', doc), onclick: close }),
         el(doc, 'button', { type: 'button', class: 'askx-button askx-button-danger', text: confirmText, onclick: () => { close(); onConfirm(); } })
       ])
     ])
@@ -79,7 +81,7 @@ export function openPluginDialog(doc, layer, plugin) {
   const list = el(doc, 'div', { class: 'askx-settings-list' });
   const render = () => {
     list.textContent = '';
-    if (!entries.length) list.appendChild(el(doc, 'p', { class: 'askx-paragraph', text: '这个插件没有可调的设置。' }));
+    if (!entries.length) list.appendChild(el(doc, 'p', { class: 'askx-paragraph', text: tr('这个插件没有可调的设置。', doc) }));
     for (const [key, def] of entries) {
       const node = field(doc, settings, key, def, layer);
       if (node) list.appendChild(node);
@@ -89,29 +91,29 @@ export function openPluginDialog(doc, layer, plugin) {
 
   const close = () => box.remove();
   const dialog = el(doc, 'div', { class: 'askx-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': plugin.name }, [
-    el(doc, 'button', { type: 'button', class: 'askx-icon-btn askx-dialog-close', 'aria-label': '关闭', title: '关闭', html: ICONS.close, onclick: close }),
+    el(doc, 'button', { type: 'button', class: 'askx-icon-btn askx-dialog-close', 'aria-label': tr('关闭', doc), title: tr('关闭', doc), html: ICONS.close, onclick: close }),
     el(doc, 'div', { class: 'askx-dialog-header' }, [
       el(doc, 'h2', { class: 'askx-dialog-title', text: plugin.name }),
-      el(doc, 'p', { class: 'askx-dialog-desc', text: plugin.description })
+      el(doc, 'p', { class: 'askx-dialog-desc', text: tr(plugin.description, doc) })
     ]),
     el(doc, 'div', { class: 'askx-separator', role: 'separator' }),
     el(doc, 'div', { class: 'askx-field' }, [
-      el(doc, 'div', { class: 'askx-field-label', text: '作者' }),
+      el(doc, 'div', { class: 'askx-field-label', text: tr('作者', doc) }),
       el(doc, 'p', { class: 'askx-paragraph', text: plugin.authors.join(', ') })
     ]),
     el(doc, 'div', { class: 'askx-field askx-settings' }, [
-      el(doc, 'div', { class: 'askx-field-label', text: '设置' }),
+      el(doc, 'div', { class: 'askx-field-label', text: tr('设置', doc) }),
       list
     ]),
     entries.length ? el(doc, 'div', { class: 'askx-dialog-footer' }, [
       el(doc, 'button', {
         type: 'button',
         class: 'askx-button askx-button-ghost',
-        text: '重置',
+        text: tr('重置', doc),
         onclick: () => confirmDialog(doc, layer, {
-          title: '重置设置',
-          description: `把 ${plugin.name} 的设置恢复为默认值？此操作无法撤销。`,
-          confirmText: '重置',
+          title: tr('重置设置', doc),
+          description: t(`把 ${plugin.name} 的设置恢复为默认值？此操作无法撤销。`, `Reset ${plugin.name} settings to defaults? This cannot be undone.`, doc),
+          confirmText: tr('重置', doc),
           onConfirm: () => { settings.reset(); render(); }
         })
       })

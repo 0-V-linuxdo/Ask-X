@@ -8,6 +8,7 @@ import { app } from '../app.js';
 import { getDrawer } from '../drawer.js';
 import { getMessages, isDrawerOpen } from '../grok.js';
 import { addStyle, watchGrok } from '../grokScope.js';
+import { tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { cancelAll, isStreaming, watchStreams } from '../streamWatch.js';
 import { tintsButton } from './grokState.js';
@@ -78,7 +79,7 @@ export function paint(doc = app.doc) {
     drawer.appendChild(badge);
   }
   if (badge.dataset.state !== show) badge.dataset.state = show;
-  badge.title = { streaming: 'Grok 正在回复', done: 'Grok 回复完成', error: 'Grok 回复失败' }[show];
+  badge.title = tr({ streaming: 'Grok 正在回复', done: 'Grok 回复完成', error: 'Grok 回复失败' }[show], doc);
   return show;
 }
 

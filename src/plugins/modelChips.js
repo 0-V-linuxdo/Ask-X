@@ -9,6 +9,7 @@ import { app } from '../app.js';
 import { DRAWER, getComposer } from '../drawer.js';
 import { frameThrottle, grokRoots, isGrokShown } from '../grok.js';
 import { addStyle, watchGrok } from '../grokScope.js';
+import { tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { pageTheme } from '../theme.js';
 
@@ -163,7 +164,7 @@ function render(doc, fromSettle = false) {
     bar = doc.createElement('div');
     bar.className = BAR;
     bar.setAttribute('role', 'group');
-    bar.setAttribute('aria-label', 'Grok 模型');
+    bar.setAttribute('aria-label', tr('Grok 模型', doc));
     bar.addEventListener('mousedown', (e) => e.preventDefault());
     doc.body.appendChild(bar);
   }

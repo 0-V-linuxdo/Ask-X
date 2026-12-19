@@ -10,7 +10,7 @@ export const METADATA = `// ==UserScript==
 // @name         ${NAME}
 // @namespace    0_V userscripts/Ask X
 // @version      ${VERSION}
-// @update-log   [${RELEASE}] v${VERSION} - Add AutoReconnect plugin: automatically clicks Grok's Reconnect button when "Grok has been disconnected. Please try reconnecting." appears in the drawer or /i/grok, with configurable delay and per-minute retry cap.
+// @update-log   [${RELEASE}] v${VERSION} - Add adaptive ZH/EN UI localization: automatically follows X's page language (<html lang>) with manual Auto / 简体中文 / English override in Settings across all plugin cards, dialogs, toolbar labels, and toasts.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js

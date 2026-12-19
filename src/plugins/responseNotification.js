@@ -9,6 +9,7 @@ import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.j
 import { app } from '../app.js';
 import { openDrawer } from '../drawer.js';
 import { isGrokShown } from '../grok.js';
+import { tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { watchStreams } from '../streamWatch.js';
 import { el } from '../ui/dom.js';
@@ -36,7 +37,7 @@ const settings = definePluginSettings({
     type: OptionType.COMPONENT,
     label: '试听',
     description: '播放一次当前的提示音。',
-    component: (doc) => el(doc, 'button', { type: 'button', class: 'askx-button askx-button-secondary', text: '试听', onclick: () => { unlock(); void playSound(); } })
+    component: (doc) => el(doc, 'button', { type: 'button', class: 'askx-button askx-button-secondary', text: tr('试听', doc), onclick: () => { unlock(); void playSound(); } })
   },
   browserNotification: {
     type: OptionType.BOOLEAN,
@@ -158,14 +159,14 @@ export function onStreamEnd(detail, doc = app.doc) {
   // The toast only stands in for a minimised drawer. With the drawer open
   // the reply itself is right there (also when you come back to the tab).
   if (settings.store.toast && !isGrokShown(doc) && (!doc.hidden || extra?.whileHidden)) {
-    const toast = showToast('Grok 回复完成，点这里查看。', 'info', doc, { ...(extra || {}), onClick: reveal });
+    const toast = showToast(tr('Grok 回复完成，点这里查看。', doc), 'info', doc, { ...(extra || {}), onClick: reveal });
     toast.dataset.replyDone = '';
     done.toast = true;
   }
   if (settings.store.onlyWhenAway && !away) return done;
   if (settings.store.sound) { void playSound(); done.sound = true; }
   if (settings.store.browserNotification && typeof GM_notification === 'function') {
-    GM_notification({ title: 'Grok', text: '回复完成。', silent: true, onclick: reveal });
+    GM_notification({ title: 'Grok', text: tr('回复完成。', doc), silent: true, onclick: reveal });
     done.notification = true;
   }
   return done;

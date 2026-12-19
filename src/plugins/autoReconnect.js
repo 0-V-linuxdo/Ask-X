@@ -9,6 +9,7 @@ import { app } from '../app.js';
 import { getDrawer } from '../drawer.js';
 import { onGrokPage } from '../grok.js';
 import { watchGrok } from '../grokScope.js';
+import { tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { showToast } from './toasts.js';
 
@@ -107,7 +108,7 @@ export function check(doc = app.doc, now = Date.now()) {
       pending = 0;
       if (!button.isConnected || isDisabled(button)) return;
       button.click();
-      showToast('Grok 连接已断开，已自动重新连接。', 'info', doc);
+      showToast(tr('Grok 连接已断开，已自动重新连接。', doc), 'info', doc);
     }, waitMs);
     return 'scheduled';
   }

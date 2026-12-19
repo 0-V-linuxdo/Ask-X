@@ -1,5 +1,7 @@
 import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { ICONS } from '../icons.js';
+import { app } from '../app.js';
+import { t } from '../i18n.js';
 import { iconUrlKind } from '../iconLoader.js';
 import { DEFAULT_PRESET_ICON, legacyIconUrl, PRESET_ICONS } from '../presetIcons.js';
 
@@ -58,7 +60,7 @@ export default definePlugin({
   // private chat would have to start over.
   toolbarButtons: () => settings.store.presets.map((preset, index) => ({
     id: 'preset',
-    label: `${preset.name}${preset.private ? '（无痕）' : ''}`,
+    label: `${preset.name}${preset.private ? t('（无痕）', ' (Private)', app.doc) : ''}`,
     text: preset.name,
     iconUrl: iconUrlKind(preset.icon) === 'invalid' ? '' : preset.icon,
     className: settings.store.showLabels ? 'askx-prompt' : 'askx-prompt askx-icon-only',

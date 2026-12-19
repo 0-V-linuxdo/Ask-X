@@ -1,10 +1,25 @@
-import { definePlugin } from '../api/plugins.js';
+import { definePlugin, definePluginSettings, OptionType } from '../api/plugins.js';
 import { app } from '../app.js';
 import { HEADER } from '../drawer.js';
 import { grokRoots } from '../grok.js';
 import { addStyle, watchGrok } from '../grokScope.js';
+import { tr } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { openSettings } from '../ui/settingsModal.js';
+
+const settings = definePluginSettings({
+  language: {
+    type: OptionType.SELECT,
+    label: '界面语言',
+    description: '默认跟随 X 页面语言自动切换中/英文，也可手动锁定。',
+    options: [
+      { value: 'auto', label: '跟随 X（自动）' },
+      { value: 'zh', label: '简体中文' },
+      { value: 'en', label: 'English' }
+    ],
+    default: 'auto'
+  }
+});
 
 /* global GM_registerMenuCommand */
 const open = () => openSettings(app.manager, app.doc);
@@ -33,16 +48,19 @@ function syncSettingsButtons(doc = app.doc) {
     while (anchor.parentElement && anchor.parentElement !== root && anchor.parentElement.children.length === 1) {
       anchor = anchor.parentElement;
     }
+    const label = tr('Ask X 设置', doc);
     const existing = anchor.previousElementSibling?.classList?.contains(SETTINGS_BTN_CLASS) ? anchor.previousElementSibling : null;
     if (existing) {
+      existing.setAttribute('aria-label', label);
+      existing.title = label;
       active.add(existing);
       continue;
     }
     const btn = doc.createElement('button');
     btn.type = 'button';
     btn.className = SETTINGS_BTN_CLASS;
-    btn.setAttribute('aria-label', 'Ask X 设置');
-    btn.title = 'Ask X 设置';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
     btn.innerHTML = ICONS.settings;
     btn.addEventListener('click', (event) => {
       event.preventDefault();
@@ -65,13 +83,18 @@ export default definePlugin({
   icon: ICONS.settings,
   required: true,
   tags: ['developer'],
+  settings,
+  onSettingsChange() {
+    const doc = app.doc;
+    syncSettingsButtons(doc);
+    doc.querySelector('.askx-layer')?.dispatchEvent(new doc.defaultView.Event('askx-rerender'));
+  },
   start() {
     const doc = app.doc;
-    if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Ask X 设置', open);
+    if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand(tr('Ask X 设置', doc), open);
     doc.addEventListener('askx:settings', open);
     addStyle(doc, SETTINGS_STYLE_ID, SETTINGS_ENTRY_CSS);
     stopSettingsWatch = watchGrok(doc, syncSettingsButtons);
-    syncSettingsButtons(doc);
   },
   stop() {
     const doc = app.doc;
