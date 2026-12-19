@@ -10,7 +10,7 @@ export const METADATA = `// ==UserScript==
 // @name         ${NAME}
 // @namespace    0_V userscripts/Ask X
 // @version      ${VERSION}
-// @update-log   [${RELEASE}] v${VERSION} - Add adaptive ZH/EN UI localization: automatically follows X's page language (<html lang>) with manual Auto / 简体中文 / English override in Settings across all plugin cards, dialogs, toolbar labels, and toasts.
+// @update-log   [${RELEASE}] v${VERSION} - Upgrade Ask X to Userscript++ site architecture (pinned UserscriptPP framework, sites/ask-x adapter + AskXCore plugin, settingsHost bridge, command palette integration, and full askx.settings.v2 preservation).
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js

@@ -614,3 +614,24 @@ test('i18n: adapts UI to X <html lang> (EN / ZH) and respects Settings.language 
   manager.stop(manager.plugins.Settings);
   ui.close();
 });
+
+test('Userscript++ site adapter & AskXCore plugin contract', async () => {
+  const siteFactory = (await import('../sites/ask-x/index.js')).default;
+  const coreFactory = (await import('../sites/ask-x/plugins/askx-core/index.js')).default;
+  const stubU = {
+    defineSite: (def) => def,
+    definePlugin: (def) => def,
+    StartAt: { DOMContentLoaded: 'DOMContentLoaded' }
+  };
+  const site = siteFactory(stubU);
+  assert.equal(site.id, 'ask-x');
+  assert.equal(site.name, 'Ask X');
+  assert.ok(site.matches.includes('https://x.com/*'));
+  assert.equal(typeof site.settingsHost?.open, 'function');
+  assert.equal(typeof site.settingsHost?.isOpen, 'function');
+
+  const core = coreFactory(stubU);
+  assert.equal(core.name, 'AskXCore');
+  assert.equal(core.required, true);
+  assert.equal(core.startAt, 'DOMContentLoaded');
+});

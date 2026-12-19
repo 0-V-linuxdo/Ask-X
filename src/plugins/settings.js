@@ -91,7 +91,7 @@ export default definePlugin({
   },
   start() {
     const doc = app.doc;
-    if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand(tr('Ask X 设置', doc), open);
+    if (!app.uspp && typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand(tr('Ask X 设置', doc), open);
     doc.addEventListener('askx:settings', open);
     addStyle(doc, SETTINGS_STYLE_ID, SETTINGS_ENTRY_CSS);
     stopSettingsWatch = watchGrok(doc, syncSettingsButtons);
