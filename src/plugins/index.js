@@ -1,5 +1,6 @@
 // Registration order is also the order of the plugin list.
 import askGrok from './askGrok.js';
+import autoReconnect from './autoReconnect.js';
 import autoRetry from './autoRetry.js';
 import betterLinks from './betterLinks.js';
 import grokState from './grokState.js';
@@ -40,6 +41,6 @@ export const ALL_PLUGINS = [
   markdown, userQuotes, betterLinks, postTypography, customGreeting, drawerHeight, composerOpacity,
   grokScrollbars, noSideScroll, modelChips,
   messageNavigator, inputHistory, responseNotification, completeToast, statusBadge, grokState,
-  autoRetry,
+  autoRetry, autoReconnect,
   toasts, menuCommands, noSuggestions, hideFollowUps, noVoiceMode, noGrokComLink, noLinkAccounts, noLinkPrompt, settings
 ];

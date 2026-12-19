@@ -10,7 +10,7 @@ export const METADATA = `// ==UserScript==
 // @name         ${NAME}
 // @namespace    0_V userscripts/Ask X
 // @version      ${VERSION}
-// @update-log   [${RELEASE}] v${VERSION} - Deep perf & listener audit: guard userMessages observer with touchesGrok so timeline churn never disconnects/re-observes body, stop messageList on first user block, remove characterData observer & non-passive scroll from MessageNavigator (plus clear settle timer on stop), rAF-throttle BetterLinks hover hit-testing, avoid document.querySelector on every pointerover in messageKeys, and scope GrokState input handling to Grok surfaces only.
+// @update-log   [${RELEASE}] v${VERSION} - Add AutoReconnect plugin: automatically clicks Grok's Reconnect button when "Grok has been disconnected. Please try reconnecting." appears in the drawer or /i/grok, with configurable delay and per-minute retry cap.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js

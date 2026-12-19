@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Ask X
 // @namespace    0_V userscripts/Ask X
-// @version      1.24.11
-// @update-log   [20261215] v1.24.11 - Deep perf & listener audit: guard userMessages observer with touchesGrok so timeline churn never disconnects/re-observes body, stop messageList on first user block, remove characterData observer & non-passive scroll from MessageNavigator (plus clear settle timer on stop), rAF-throttle BetterLinks hover hit-testing, avoid document.querySelector on every pointerover in messageKeys, and scope GrokState input handling to Grok surfaces only.
+// @version      1.25.0
+// @update-log   [20261219] v1.25.0 - Add AutoReconnect plugin: automatically clicks Grok's Reconnect button when "Grok has been disconnected. Please try reconnecting." appears in the drawer or /i/grok, with configurable delay and per-minute retry cap.
 // @description  Select text on X and ask Grok in the side drawer: opens a new chat by default, can use Private Chat, with a customizable quote template and quick-prompt buttons.
 // @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/Ask-X/main/Ask%20X.user.js
@@ -91,31 +91,31 @@
     }
   }
   function definePluginSettings(def) {
-    const settings23 = {
+    const settings24 = {
       def,
       pluginName: "",
       manager: null,
       get(key) {
-        const saved = settings23.manager?.pluginData(settings23.pluginName)?.[key];
+        const saved = settings24.manager?.pluginData(settings24.pluginName)?.[key];
         const value = saved === void 0 ? void 0 : coerce(def[key], saved);
         return value === void 0 ? clone(def[key].default) : value;
       },
       set(key, value) {
         const next = coerce(def[key], value);
-        settings23.manager?.mergePluginData(settings23.pluginName, { [key]: next === void 0 ? clone(def[key].default) : next });
+        settings24.manager?.mergePluginData(settings24.pluginName, { [key]: next === void 0 ? clone(def[key].default) : next });
       },
       reset() {
-        settings23.manager?.resetPluginData(settings23.pluginName, Object.keys(def).filter((k) => !def[k].keepOnReset));
+        settings24.manager?.resetPluginData(settings24.pluginName, Object.keys(def).filter((k) => !def[k].keepOnReset));
       }
     };
-    settings23.store = new Proxy({}, {
-      get: (_, key) => typeof key === "string" && key in def ? settings23.get(key) : void 0,
+    settings24.store = new Proxy({}, {
+      get: (_, key) => typeof key === "string" && key in def ? settings24.get(key) : void 0,
       set: (_, key, value) => {
-        settings23.set(key, value);
+        settings24.set(key, value);
         return true;
       }
     });
-    return settings23;
+    return settings24;
   }
   function definePlugin(plugin) {
     return { authors: ["0_V"], tags: [], enabledByDefault: false, ...plugin, started: false };
@@ -411,10 +411,10 @@ ${prompt}` : prompt;
   var HEADER = '[data-testid="GrokDrawerHeader"]';
   var PAD = "​";
   var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  async function waitFor(check2, { timeout = 2e3, step: step3 = 50 } = {}) {
+  async function waitFor(check3, { timeout = 2e3, step: step3 = 50 } = {}) {
     const end = Date.now() + timeout;
     for (; ; ) {
-      const value = check2();
+      const value = check3();
       if (value) return value;
       if (Date.now() >= end) return null;
       await sleep(step3);
@@ -760,17 +760,17 @@ ${PAD}` : "";
     return Boolean(el2?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"]'));
   }
   function frameThrottle(view, fn) {
-    let pending2 = 0;
+    let pending3 = 0;
     const run = () => {
-      pending2 = 0;
+      pending3 = 0;
       fn();
     };
     const schedule4 = () => {
-      if (!pending2) pending2 = (view.requestAnimationFrame || ((f) => view.setTimeout(f, 16)))(run);
+      if (!pending3) pending3 = (view.requestAnimationFrame || ((f) => view.setTimeout(f, 16)))(run);
     };
     schedule4.cancel = () => {
-      if (pending2) (view.cancelAnimationFrame || view.clearTimeout)(pending2);
-      pending2 = 0;
+      if (pending3) (view.cancelAnimationFrame || view.clearTimeout)(pending3);
+      pending3 = 0;
     };
     return schedule4;
   }
@@ -868,6 +868,7 @@ ${PAD}` : "";
     micOff: svg('<path d="M12 19v3M15 9.3V5a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 5.1 2.1M19 10v2a7 7 0 0 1-.3 2M5 10v2a7 7 0 0 0 11.8 5.1M2 2l20 20"/>'),
     linkOff: svg('<path d="M9 17H7A5 5 0 0 1 7 7M15 7h2a5 5 0 0 1 4 8M8 12h4M2 2l20 20"/>'),
     retry: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
+    reconnect: svg('<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>'),
     link: svg('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
     type: svg('<path d="M4 7V4h16v3M9 20h6M12 4v16"/>'),
     sliders: svg('<path d="M14 17H5M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>')
@@ -1255,7 +1256,7 @@ ${PAD}` : "";
     let lastPicked = "";
     let quietUntil = 0;
     let timer3 = 0;
-    let pending2 = 0;
+    let pending3 = 0;
     function build2(context = builtFor) {
       builtFor = context;
       buttons = getButtons(context);
@@ -1285,8 +1286,8 @@ ${PAD}` : "";
       });
     }
     function hide() {
-      win.clearTimeout(pending2);
-      pending2 = 0;
+      win.clearTimeout(pending3);
+      pending3 = 0;
       closePromptMenu();
       current2 = null;
       lastPoint = null;
@@ -1399,15 +1400,15 @@ ${PAD}` : "";
         fire(picked, def, event);
         return;
       }
-      win.clearTimeout(pending2);
-      pending2 = 0;
+      win.clearTimeout(pending3);
+      pending3 = 0;
       if (event.detail >= 2) {
         const last2 = recentPrompts2()[0];
         fire(picked, def, event, last2, { send: Boolean(last2) });
         return;
       }
-      pending2 = win.setTimeout(() => {
-        pending2 = 0;
+      pending3 = win.setTimeout(() => {
+        pending3 = 0;
         fire(picked, def, event);
       }, DOUBLE_MS);
     });
@@ -1614,7 +1615,7 @@ ${PAD}` : "";
       const big = iconBox(doc, current2, "askx-icon-preview askx-icon-preview-lg");
       const error = el(doc, "p", { class: "askx-icon-error", role: "status", hidden: true });
       let timer3 = 0;
-      const check2 = () => big.paint(input.value.trim()).then((data) => {
+      const check3 = () => big.paint(input.value.trim()).then((data) => {
         const bad = data.state === "error";
         input.classList.toggle("askx-input-error", bad);
         error.hidden = !bad;
@@ -1622,7 +1623,7 @@ ${PAD}` : "";
       });
       input.addEventListener("input", () => {
         clearTimeout(timer3);
-        timer3 = setTimeout(check2, 350);
+        timer3 = setTimeout(check3, 350);
       });
       const apply4 = (next) => {
         current2 = next;
@@ -1648,7 +1649,7 @@ ${PAD}` : "";
         }
       });
       layer.appendChild(pop);
-      void check2();
+      void check3();
       const box = trigger.getBoundingClientRect();
       const view = doc.defaultView;
       let top = box.bottom + 6;
@@ -1676,13 +1677,13 @@ ${PAD}` : "";
   function oneLine2(template) {
     return String(template || "").replace(/\s+/g, " ").trim();
   }
-  function createPresetEditor(doc, settings23, key, layer) {
+  function createPresetEditor(doc, settings24, key, layer) {
     const root = el(doc, "div", { class: "askx-presets" });
     const setEditing = (on2) => root.closest(".askx-dialog")?.classList.toggle("askx-dialog-editing", on2);
     function showList() {
       setEditing(false);
       root.textContent = "";
-      const presets = settings23.get(key);
+      const presets = settings24.get(key);
       const list = el(doc, "div", { class: "askx-prompt-list", role: "list" });
       presets.forEach((preset, index2) => {
         const remove = el(doc, "button", {
@@ -1693,8 +1694,8 @@ ${PAD}` : "";
           html: ICONS.trash,
           onclick: (e) => {
             e.stopPropagation();
-            const next = settings23.get(key).filter((_, i) => i !== index2);
-            settings23.set(key, next);
+            const next = settings24.get(key).filter((_, i) => i !== index2);
+            settings24.set(key, next);
             showList();
           }
         });
@@ -1725,7 +1726,7 @@ ${PAD}` : "";
     }
     function showEditor(index2) {
       setEditing(true);
-      const presets = settings23.get(key);
+      const presets = settings24.get(key);
       const draft2 = index2 >= 0 ? { ...presets[index2] } : { name: "", icon: "", template: "{quote}\n\n", private: false, autoSend: false };
       root.textContent = "";
       const name = el(doc, "input", { class: "askx-input", placeholder: "例如：总结", maxlength: 12, "aria-label": "名称" });
@@ -1759,10 +1760,10 @@ ${PAD}` : "";
       ]);
       save.addEventListener("click", () => {
         const next = { ...draft2, name: name.value.trim(), template: area.value };
-        const list = settings23.get(key);
+        const list = settings24.get(key);
         if (index2 >= 0) list[index2] = next;
         else list.push(next);
-        settings23.set(key, list);
+        settings24.set(key, list);
         showList();
       });
       root.append(
@@ -1796,42 +1797,42 @@ ${PAD}` : "";
   }
   var row = (doc, def, control) => el(doc, "div", { class: "askx-row" }, [label(doc, def.label, def.description), control]);
   var stacked = (doc, def, control) => el(doc, "div", { class: "askx-stacked" }, [label(doc, def.label, def.description), control]);
-  function field(doc, settings23, key, def, layer) {
-    const value = settings23.get(key);
+  function field(doc, settings24, key, def, layer) {
+    const value = settings24.get(key);
     switch (def.type) {
       case OptionType.BOOLEAN:
-        return row(doc, def, createSwitch(doc, value, (v) => settings23.set(key, v), { label: def.label }));
+        return row(doc, def, createSwitch(doc, value, (v) => settings24.set(key, v), { label: def.label }));
       case OptionType.SELECT:
-        return row(doc, def, createSelect(doc, def.options, value, (v) => settings23.set(key, v), layer));
+        return row(doc, def, createSelect(doc, def.options, value, (v) => settings24.set(key, v), layer));
       case OptionType.NUMBER: {
         const input = el(doc, "input", { type: "number", min: def.min, max: def.max, class: "askx-input askx-number", "aria-label": def.label });
         input.value = value;
         input.addEventListener("change", () => {
-          settings23.set(key, input.value);
-          input.value = settings23.get(key);
+          settings24.set(key, input.value);
+          input.value = settings24.get(key);
         });
         return row(doc, def, input);
       }
       case OptionType.SLIDER:
-        return stacked(doc, def, createSlider(doc, value, def, (v) => settings23.set(key, v)));
+        return stacked(doc, def, createSlider(doc, value, def, (v) => settings24.set(key, v)));
       case OptionType.STRING:
         if (def.multiline) {
           return stacked(doc, def, createTextArea(doc, value, (area) => {
-            settings23.set(key, area.value);
-            area.value = settings23.get(key);
+            settings24.set(key, area.value);
+            area.value = settings24.get(key);
           }, { label: def.label }));
         }
         {
           const input = el(doc, "input", { type: "text", class: "askx-input", placeholder: def.placeholder || "", spellcheck: "false", "aria-label": def.label });
           input.value = value;
           input.addEventListener("change", () => {
-            settings23.set(key, input.value);
-            input.value = settings23.get(key);
+            settings24.set(key, input.value);
+            input.value = settings24.get(key);
           });
           return stacked(doc, def, input);
         }
       case OptionType.COMPONENT:
-        if (def.component === "presets") return stacked(doc, def, createPresetEditor(doc, settings23, key, layer));
+        if (def.component === "presets") return stacked(doc, def, createPresetEditor(doc, settings24, key, layer));
         if (typeof def.component === "function") return (def.stacked ? stacked : row)(doc, def, def.component(doc, layer));
         return null;
       default:
@@ -1861,14 +1862,14 @@ ${PAD}` : "";
     return close;
   }
   function openPluginDialog(doc, layer, plugin) {
-    const settings23 = plugin.settings;
-    const entries2 = settings23 ? Object.entries(settings23.def).filter(([, d]) => !d.hidden) : [];
+    const settings24 = plugin.settings;
+    const entries2 = settings24 ? Object.entries(settings24.def).filter(([, d]) => !d.hidden) : [];
     const list = el(doc, "div", { class: "askx-settings-list" });
     const render4 = () => {
       list.textContent = "";
       if (!entries2.length) list.appendChild(el(doc, "p", { class: "askx-paragraph", text: "这个插件没有可调的设置。" }));
       for (const [key, def] of entries2) {
-        const node2 = field(doc, settings23, key, def, layer);
+        const node2 = field(doc, settings24, key, def, layer);
         if (node2) list.appendChild(node2);
       }
     };
@@ -1899,7 +1900,7 @@ ${PAD}` : "";
             description: `把 ${plugin.name} 的设置恢复为默认值？此操作无法撤销。`,
             confirmText: "重置",
             onConfirm: () => {
-              settings23.reset();
+              settings24.reset();
               render4();
             }
           })
@@ -2603,8 +2604,119 @@ ${PAD}` : "";
     }
   });
 
-  // src/plugins/autoRetry.js
+  // src/plugins/autoReconnect.js
   var settings3 = definePluginSettings({
+    delay: {
+      type: OptionType.SLIDER,
+      label: "等待秒数",
+      description: "断连后等几秒再自动点击 Reconnect。",
+      min: 0,
+      max: 10,
+      default: 1
+    },
+    maxAttempts: {
+      type: OptionType.SLIDER,
+      label: "每分钟最多重连次数",
+      description: "1 分钟内最多自动重连几次，避免网络彻底断开时死循环。",
+      min: 1,
+      max: 10,
+      default: 3
+    }
+  });
+  var RECONNECT_LABELS = [
+    "Reconnect",
+    "Try reconnecting",
+    "重新连接",
+    "重连",
+    "重新連線",
+    "再接続",
+    "다시 연결"
+  ];
+  var FALLBACK_LABELS = ["retry", "try again", "重试", "再试一次"];
+  var DISCONNECT_RE = /grok has been disconnected|please try reconnecting|已断开连接|连接已断开|連線已中斷/i;
+  var WINDOW_MS = 6e4;
+  var norm = (s) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  var isDisabled = (b) => Boolean(b.disabled || b.getAttribute("aria-disabled") === "true");
+  function reconnectRoots(doc) {
+    const roots3 = [];
+    const drawer = getDrawer(doc);
+    if (drawer) roots3.push(drawer);
+    if (onGrokPage(doc)) {
+      const main = doc.querySelector("main");
+      if (main && !roots3.includes(main)) roots3.push(main);
+    }
+    return roots3;
+  }
+  function matchesAny(el2, wanted) {
+    const aria = norm(el2.getAttribute("aria-label"));
+    const text = norm(el2.textContent);
+    return aria && wanted.includes(aria) || text && wanted.includes(text);
+  }
+  function hasDisconnectContext(button, root) {
+    for (let el2 = button.parentElement, depth = 0; el2 && el2 !== root && depth < 4; el2 = el2.parentElement, depth += 1) {
+      if (DISCONNECT_RE.test(el2.textContent || "")) return true;
+    }
+    return false;
+  }
+  function findReconnect(root) {
+    if (!root) return null;
+    const wanted = RECONNECT_LABELS.map(norm);
+    const buttons = [...root.querySelectorAll('button, [role="button"]')];
+    let fallback = null;
+    for (let i = buttons.length - 1; i >= 0; i -= 1) {
+      const b = buttons[i];
+      if (isDisabled(b) || b.closest('textarea, [contenteditable="true"], .askx-um, .askx-toolbar, .askx-modal')) continue;
+      if (matchesAny(b, wanted)) return b;
+      if (!fallback && matchesAny(b, FALLBACK_LABELS) && hasDisconnectContext(b, root)) fallback = b;
+    }
+    return fallback;
+  }
+  var tried = /* @__PURE__ */ new WeakSet();
+  var attempts = [];
+  var pending = 0;
+  function check(doc = app.doc, now = Date.now()) {
+    for (const root of reconnectRoots(doc)) {
+      const button = findReconnect(root);
+      if (!button || tried.has(button)) continue;
+      tried.add(button);
+      attempts = attempts.filter((ts) => now - ts < WINDOW_MS);
+      const limit = Math.max(1, Number(settings3.store.maxAttempts) || 3);
+      if (attempts.length >= limit) return "cooldown";
+      attempts.push(now);
+      const view = doc.defaultView;
+      view.clearTimeout(pending);
+      const waitMs = Math.max(0, Number(settings3.store.delay) || 0) * 1e3;
+      pending = view.setTimeout(() => {
+        pending = 0;
+        if (!button.isConnected || isDisabled(button)) return;
+        button.click();
+        showToast("Grok 连接已断开，已自动重新连接。", "info", doc);
+      }, waitMs);
+      return "scheduled";
+    }
+    return null;
+  }
+  var stop = null;
+  var autoReconnect_default = definePlugin({
+    name: "AutoReconnect",
+    description: "Grok 断开连接（Grok has been disconnected）时，自动点击 X 自带的 Reconnect 按钮重连。支持自定义等待秒数与每分钟重试上限。",
+    icon: ICONS.reconnect,
+    tags: ["chats"],
+    enabledByDefault: true,
+    settings: settings3,
+    start() {
+      stop = watchGrok(app.doc, (doc) => check(doc));
+    },
+    stop() {
+      stop?.();
+      stop = null;
+      app.doc.defaultView.clearTimeout(pending);
+      pending = 0;
+    }
+  });
+
+  // src/plugins/autoRetry.js
+  var settings4 = definePluginSettings({
     delay: {
       type: OptionType.SLIDER,
       label: "等待秒数",
@@ -2616,9 +2728,9 @@ ${PAD}` : "";
   });
   var RETRY_LABELS = ["Retry", "Try again", "重试", "再试一次", "重新尝试", "重新整理"];
   var COOLDOWN_MS = 6e4;
-  var tried = /* @__PURE__ */ new WeakSet();
+  var tried2 = /* @__PURE__ */ new WeakSet();
   var lastAuto = -Infinity;
-  var pending = 0;
+  var pending2 = 0;
   var label2 = (el2) => (el2.getAttribute("aria-label") || el2.textContent || "").trim().toLowerCase();
   function findRetry(root) {
     const list = messageList(root);
@@ -2631,39 +2743,39 @@ ${PAD}` : "";
     }
     return null;
   }
-  function check(doc = app.doc, now = Date.now()) {
+  function check2(doc = app.doc, now = Date.now()) {
     for (const root of grokRoots(doc)) {
       const button = findRetry(root);
-      if (!button || tried.has(button)) continue;
-      tried.add(button);
+      if (!button || tried2.has(button)) continue;
+      tried2.add(button);
       if (now - lastAuto < COOLDOWN_MS) return "cooldown";
       lastAuto = now;
       const view = doc.defaultView;
-      view.clearTimeout(pending);
-      pending = view.setTimeout(() => {
+      view.clearTimeout(pending2);
+      pending2 = view.setTimeout(() => {
         if (!button.isConnected) return;
         button.click();
         showToast("Grok 回复出错，已自动重试一次。", "info", doc);
-      }, Math.max(1, settings3.store.delay) * 1e3);
+      }, Math.max(1, settings4.store.delay) * 1e3);
       return "scheduled";
     }
     return null;
   }
-  var stop = null;
+  var stop2 = null;
   var autoRetry_default = definePlugin({
     name: "AutoRetry",
     description: "Grok 回复出错（Something went wrong）时，自动点一次 X 自带的 Retry。每次出错只重试一次，一分钟内最多一次（移植自 void++）。",
     icon: ICONS.retry,
     tags: ["chats"],
     enabledByDefault: true,
-    settings: settings3,
+    settings: settings4,
     start() {
-      stop = watchGrok(app.doc, (doc) => check(doc));
+      stop2 = watchGrok(app.doc, (doc) => check2(doc));
     },
     stop() {
-      stop?.();
-      stop = null;
-      app.doc.defaultView.clearTimeout(pending);
+      stop2?.();
+      stop2 = null;
+      app.doc.defaultView.clearTimeout(pending2);
     }
   });
 
@@ -2671,7 +2783,7 @@ ${PAD}` : "";
   var HIGHLIGHT = "askx-bare-link";
   var VISITED = "askx-bare-link-visited";
   var MAX_VISITED = 500;
-  var settings4 = definePluginSettings({
+  var settings5 = definePluginSettings({
     visitedColor: {
       type: OptionType.BOOLEAN,
       label: "已访问链接变色",
@@ -2733,7 +2845,7 @@ ${PAD}` : "";
     links = collect(doc);
     const view = doc.defaultView;
     if (!view.CSS?.highlights || typeof view.Highlight !== "function") return;
-    const visited = settings4.store.visitedColor ? new Set(visitedList()) : /* @__PURE__ */ new Set();
+    const visited = settings5.store.visitedColor ? new Set(visitedList()) : /* @__PURE__ */ new Set();
     const fresh = links.filter((l) => !visited.has(l.href)).map((l) => l.range);
     const seen2 = links.filter((l) => visited.has(l.href)).map((l) => l.range);
     if (fresh.length) view.CSS.highlights.set(HIGHLIGHT, new view.Highlight(...fresh));
@@ -2793,27 +2905,27 @@ ${PAD}` : "";
     movePoint = { target: event.target, x: event.clientX, y: event.clientY };
     scheduleMove?.();
   }
-  var stop2 = null;
+  var stop3 = null;
   var betterLinks_default = definePlugin({
     name: "BetterLinks",
     description: "Grok 回复里只写了域名的地方（如 pearltrees.com）变成可点击的链接，在新标签页打开。不改动 X 的消息内容（移植自 void++）。",
     icon: ICONS.link,
     tags: ["messages"],
     enabledByDefault: true,
-    settings: settings4,
+    settings: settings5,
     onSettingsChange: () => paint(app.doc),
     start() {
       const doc = app.doc;
       addStyle(doc, STYLE_ID2, `::highlight(${HIGHLIGHT}){color:rgb(29,155,240);text-decoration:underline;text-underline-offset:2px}::highlight(${VISITED}){color:rgb(149,117,205);text-decoration:underline;text-underline-offset:2px}`);
       scheduleMove = frameThrottle(doc.defaultView, applyHover);
-      stop2 = watchGrok(doc, paint);
+      stop3 = watchGrok(doc, paint);
       doc.addEventListener("click", onClick2, true);
       doc.addEventListener("mousemove", onMove, { passive: true });
     },
     stop() {
       const doc = app.doc;
-      stop2?.();
-      stop2 = null;
+      stop3?.();
+      stop3 = null;
       scheduleMove?.cancel();
       scheduleMove = null;
       movePoint = null;
@@ -2937,7 +3049,7 @@ ${PAD}` : "";
   var STYLE_ID3 = "askx-grok-state";
   var STATE = "data-askx-grok-state";
   var STYLE = "data-askx-grok-style";
-  var settings5 = definePluginSettings({
+  var settings6 = definePluginSettings({
     buttonStyle: {
       type: OptionType.SELECT,
       label: "Grok 按钮样式",
@@ -2970,7 +3082,7 @@ ${PAD}` : "";
     }
   });
   function tintsButton() {
-    return Boolean(app.manager?.isEnabled?.("GrokState") && settings5.store.buttonStyle !== "none");
+    return Boolean(app.manager?.isEnabled?.("GrokState") && settings6.store.buttonStyle !== "none");
   }
   var KIND_COLOR = { rotate: "#3B82F6", done: "#22C55E", ready: "#F59E0B", error: "#EF4444" };
   var X_MARK = "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z";
@@ -3021,7 +3133,7 @@ ${PAD}` : "";
     paint2(doc);
   }
   function paintButton(doc) {
-    const style = settings5.store.buttonStyle;
+    const style = settings6.store.buttonStyle;
     const value = style !== "none" && KIND_COLOR[kind] ? kind : "";
     for (const drawer of doc.querySelectorAll(DRAWER)) {
       if (value && !getComposer(drawer)) {
@@ -3034,7 +3146,7 @@ ${PAD}` : "";
     }
   }
   function paintFavicon(doc) {
-    const href = settings5.store.favicon ? iconFor(settings5.store.faviconStyle, kind) : "";
+    const href = settings6.store.favicon ? iconFor(settings6.store.faviconStyle, kind) : "";
     let link2 = doc.getElementById(ICON_ID);
     if (!href) {
       link2?.remove();
@@ -3093,7 +3205,7 @@ ${PAD}` : "";
     icon: ICONS.tabIcon,
     tags: ["notifications"],
     enabledByDefault: true,
-    settings: settings5,
+    settings: settings6,
     start() {
       const doc = app.doc;
       kind = "wait";
@@ -3129,7 +3241,7 @@ ${PAD}` : "";
   });
 
   // src/plugins/completeToast.js
-  var settings6 = definePluginSettings({
+  var settings7 = definePluginSettings({
     keep: {
       type: OptionType.BOOLEAN,
       label: "一直显示",
@@ -3164,7 +3276,7 @@ ${PAD}` : "";
   }
   function toastOptions(doc = app.doc) {
     if (!app.manager?.isEnabled?.("CompleteToast")) return null;
-    const { keep, seconds, preview } = settings6.store;
+    const { keep, seconds, preview } = settings7.store;
     return {
       duration: keep ? 0 : Math.max(2, seconds) * 1e3,
       closable: true,
@@ -3186,7 +3298,7 @@ ${PAD}` : "";
     icon: ICONS.bellRing,
     tags: ["notifications"],
     enabledByDefault: true,
-    settings: settings6,
+    settings: settings7,
     start() {
       stopWatch = watchGrok(app.doc, dropIfShown);
     },
@@ -3199,7 +3311,7 @@ ${PAD}` : "";
   // src/plugins/composerOpacity.js
   var MARK2 = "data-askx-composer";
   var STYLE_ID4 = "askx-composer-opacity";
-  var settings7 = definePluginSettings({
+  var settings8 = definePluginSettings({
     opacity: {
       type: OptionType.SLIDER,
       label: "不透明度",
@@ -3234,7 +3346,7 @@ ${PAD}` : "";
   }
   var stopWatch2 = null;
   function apply2(doc = app.doc) {
-    const { opacity, blur } = settings7.store;
+    const { opacity, blur } = settings8.store;
     let count = 0;
     for (const root of grokRoots(doc)) {
       const box = findComposerBox(root);
@@ -3262,7 +3374,7 @@ ${PAD}` : "";
     icon: ICONS.blend,
     tags: ["composer", "appearance"],
     enabledByDefault: true,
-    settings: settings7,
+    settings: settings8,
     start() {
       const doc = app.doc;
       if (!doc.getElementById(STYLE_ID4)) {
@@ -3297,7 +3409,7 @@ ${PAD}` : "";
     "划一段文字，问问 Grok。",
     "好问题，值得一个好答案。"
   ].join("\n");
-  var settings8 = definePluginSettings({
+  var settings9 = definePluginSettings({
     phrases: {
       type: OptionType.STRING,
       multiline: true,
@@ -3353,7 +3465,7 @@ ${PAD}` : "";
   var shownOnce = false;
   var seen = /* @__PURE__ */ new WeakSet();
   function phrases() {
-    return parsePhrases(settings8.store.phrases);
+    return parsePhrases(settings9.store.phrases);
   }
   function nextIndex(current2, count, order, random = Math.random) {
     if (count <= 1) return 0;
@@ -3372,7 +3484,7 @@ ${PAD}` : "";
   }
   function rotate() {
     const list = phrases();
-    index = nextIndex(index, list.length, settings8.store.order);
+    index = nextIndex(index, list.length, settings9.store.order);
     paint3();
   }
   function findGreetingSvg(root, composer) {
@@ -3449,7 +3561,7 @@ ${PAD}` : "";
     }
   }
   function onClick4(event) {
-    if (settings8.store.mode !== "manual") return;
+    if (settings9.store.mode !== "manual") return;
     if (!event.target.closest?.(`[${MARK3}]`)) return;
     event.preventDefault();
     rotate();
@@ -3464,7 +3576,7 @@ ${PAD}` : "";
         titles.add(title);
         if (!seen.has(title)) {
           seen.add(title);
-          if (shownOnce && settings8.store.mode === "refresh") index = nextIndex(index, phrases().length, settings8.store.order);
+          if (shownOnce && settings9.store.mode === "refresh") index = nextIndex(index, phrases().length, settings9.store.order);
           shownOnce = true;
         }
         const phrase = current();
@@ -3472,13 +3584,13 @@ ${PAD}` : "";
           title.style.setProperty("--askx-greet-size", doc.defaultView.getComputedStyle(title).fontSize);
         }
         if (title.getAttribute(MARK3) !== phrase) title.setAttribute(MARK3, phrase);
-        if (settings8.store.mode === "manual") title.setAttribute("data-askx-greet-click", "");
+        if (settings9.store.mode === "manual") title.setAttribute("data-askx-greet-click", "");
         else title.removeAttribute("data-askx-greet-click");
         painted += 1;
       }
       const composer = getComposer(root);
       if (composer && composer.tagName === "TEXTAREA") {
-        if (settings8.store.placeholder && text) {
+        if (settings9.store.placeholder && text) {
           if (!composer.hasAttribute(PH_MARK)) composer.setAttribute(PH_MARK, composer.getAttribute("placeholder") || "");
           if (composer.getAttribute("placeholder") !== current()) composer.setAttribute("placeholder", current());
           watchPlaceholder(doc, composer);
@@ -3516,7 +3628,7 @@ ${PAD}` : "";
     const view = app.doc.defaultView;
     view.clearInterval(timer2);
     timer2 = 0;
-    if (settings8.store.mode === "interval") timer2 = view.setInterval(rotate, Math.max(1, settings8.store.intervalSec) * 1e3);
+    if (settings9.store.mode === "interval") timer2 = view.setInterval(rotate, Math.max(1, settings9.store.intervalSec) * 1e3);
   }
   var customGreeting_default = definePlugin({
     name: "CustomGreeting",
@@ -3524,15 +3636,15 @@ ${PAD}` : "";
     icon: ICONS.greeting,
     tags: ["appearance"],
     enabledByDefault: true,
-    settings: settings8,
+    settings: settings9,
     start() {
       const doc = app.doc;
       addStyle(doc, STYLE_ID5, css());
-      index = settings8.store.order === "random" ? nextIndex(-1, phrases().length, "random") : 0;
+      index = settings9.store.order === "random" ? nextIndex(-1, phrases().length, "random") : 0;
       shownOnce = false;
       phTarget = null;
       phObserver = new doc.defaultView.MutationObserver(() => {
-        if (settings8.store.placeholder) paint3(doc);
+        if (settings9.store.placeholder) paint3(doc);
       });
       stopWatch3 = watchGrok(doc, paint3);
       doc.addEventListener("click", onClick4, true);
@@ -3565,7 +3677,7 @@ ${PAD}` : "";
   var TOP_GAP = 8;
   var EDGE_GAP = 8;
   var FULL_V_GAP = 0;
-  var settings9 = definePluginSettings({
+  var settings10 = definePluginSettings({
     preset: {
       type: OptionType.SELECT,
       label: "弹窗高度",
@@ -3615,7 +3727,7 @@ ${PAD}` : "";
       return 0;
     }
     const view = doc.defaultView;
-    const store = settings9.store;
+    const store = settings10.store;
     const rect = drawer.getBoundingClientRect();
     const shifted = parseFloat(drawer.style.getPropertyValue("--askx-drawer-shift")) || 0;
     const bottom = rect.bottom - shifted;
@@ -3657,7 +3769,7 @@ ${PAD}` : "";
     icon: ICONS.height,
     tags: ["appearance"],
     enabledByDefault: true,
-    settings: settings9,
+    settings: settings10,
     start() {
       const doc = app.doc;
       const view = doc.defaultView;
@@ -3740,7 +3852,7 @@ ${PAD}` : "";
 
   // src/plugins/followUp.js
   var DEFAULT_FOLLOW_UP = "{quote}\n\n";
-  var settings10 = definePluginSettings({
+  var settings11 = definePluginSettings({
     template: {
       type: OptionType.STRING,
       multiline: true,
@@ -3755,11 +3867,11 @@ ${PAD}` : "";
     icon: ICONS.followUp,
     tags: ["composer", "messages"],
     enabledByDefault: true,
-    settings: settings10,
+    settings: settings11,
     askOrder: 40,
     toolbarButtons: () => [{ id: "follow-up", label: "追问", icon: ICONS.followUp, className: "askx-main", contexts: ["grok"], order: 0 }],
     onAsk(ctx2) {
-      if (ctx2.trigger.id === "follow-up") ctx2.template = settings10.store.template;
+      if (ctx2.trigger.id === "follow-up") ctx2.template = settings11.store.template;
     }
   });
 
@@ -3767,7 +3879,7 @@ ${PAD}` : "";
   var STYLE_ID7 = "askx-grok-scrollbars";
   var SCROLL_MARK = "data-askx-scrolling";
   var SCROLL_HIDE_MS = 800;
-  var settings11 = definePluginSettings({
+  var settings12 = definePluginSettings({
     width: {
       type: OptionType.SELECT,
       label: "粗细",
@@ -3779,12 +3891,12 @@ ${PAD}` : "";
       default: "thin"
     }
   });
-  function css2({ width } = settings11.store) {
+  function css2({ width } = settings12.store) {
     const scope = `${GROK}, ${GROK} *, html[${PAGE_FLAG}]`;
     if (width === "none") return `:is(${scope}){scrollbar-width:none!important}`;
     return `:is(${scope}){scrollbar-width:thin!important;scrollbar-color:transparent transparent!important}:is(${scope})[${SCROLL_MARK}]{scrollbar-color:rgba(128,134,139,.55) transparent!important}:is(${scope})[${SCROLL_MARK}]:hover{scrollbar-color:rgba(128,134,139,.75) transparent!important}`;
   }
-  var stop3 = null;
+  var stop4 = null;
   var onGrokScroll = null;
   var scrollTimers = /* @__PURE__ */ new Map();
   function markScrolling(target, doc) {
@@ -3806,11 +3918,11 @@ ${PAD}` : "";
     icon: ICONS.scrollbar,
     tags: ["appearance"],
     enabledByDefault: true,
-    settings: settings11,
+    settings: settings12,
     start() {
       const doc = app.doc;
       addStyle(doc, STYLE_ID7, css2());
-      stop3 = watchGrok(doc);
+      stop4 = watchGrok(doc);
       onGrokScroll = (event) => markScrolling(event.target, doc);
       doc.addEventListener("scroll", onGrokScroll, { capture: true, passive: true });
       doc.defaultView.addEventListener("scroll", onGrokScroll, { passive: true });
@@ -3819,8 +3931,8 @@ ${PAD}` : "";
     stop() {
       const doc = app.doc;
       const view = doc.defaultView;
-      stop3?.();
-      stop3 = null;
+      stop4?.();
+      stop4 = null;
       if (onGrokScroll) {
         doc.removeEventListener("scroll", onGrokScroll, { capture: true });
         view.removeEventListener("scroll", onGrokScroll);
@@ -3839,7 +3951,7 @@ ${PAD}` : "";
   // src/plugins/hideFollowUps.js
   var MARK5 = "data-askx-hidden-followups";
   var STYLE_ID8 = "askx-hide-followups";
-  var settings12 = definePluginSettings({
+  var settings13 = definePluginSettings({
     keepLatest: {
       type: OptionType.BOOLEAN,
       label: "保留最新消息的猜你想问",
@@ -3868,7 +3980,7 @@ ${PAD}` : "";
     }
     return out;
   }
-  function hideAll(doc = app.doc, keepLatest = settings12.store.keepLatest) {
+  function hideAll(doc = app.doc, keepLatest = settings13.store.keepLatest) {
     const hidden = /* @__PURE__ */ new Set();
     for (const root of grokRoots(doc)) {
       const blocks = findFollowUps(root);
@@ -3879,22 +3991,22 @@ ${PAD}` : "";
     for (const el2 of doc.querySelectorAll(`[${MARK5}]`)) if (!hidden.has(el2)) el2.removeAttribute(MARK5);
     return hidden.size;
   }
-  var stop4 = null;
+  var stop5 = null;
   var hideFollowUps_default = definePlugin({
     name: "HideFollowUps",
     description: "隐藏 Grok 回复下方的“猜你想问”建议问题；默认保留最新一条回复下的。关闭插件时这些问题照常显示（并由 NoSideScroll 自动换行）。",
     icon: ICONS.eyeOff,
     tags: ["declutter"],
     enabledByDefault: true,
-    settings: settings12,
+    settings: settings13,
     onSettingsChange: () => hideAll(app.doc),
     start() {
       addStyle(app.doc, STYLE_ID8, `[${MARK5}]{display:none!important}`);
-      stop4 = watchGrok(app.doc, hideAll);
+      stop5 = watchGrok(app.doc, hideAll);
     },
     stop() {
-      stop4?.();
-      stop4 = null;
+      stop5?.();
+      stop5 = null;
       app.doc.getElementById(STYLE_ID8)?.remove();
       for (const el2 of app.doc.querySelectorAll(`[${MARK5}]`)) el2.removeAttribute(MARK5);
     }
@@ -3939,8 +4051,8 @@ ${PAD}` : "";
     for (let n = walker.nextNode(); n; n = walker.nextNode()) out.push(n);
     return out;
   }
-  function blockOf(doc, node2, stop11) {
-    for (let e = node2.parentElement; e && e !== stop11; e = e.parentElement) {
+  function blockOf(doc, node2, stop12) {
+    for (let e = node2.parentElement; e && e !== stop12; e = e.parentElement) {
       if (doc.defaultView.getComputedStyle(e).display !== "inline") return e;
     }
     return null;
@@ -3991,15 +4103,15 @@ ${PAD}` : "";
       if (!prev || prev.dataset.askxRbId !== view.dataset.src || !prev.hasAttribute(SOURCE)) view.remove();
     }
   }
-  var stop5 = null;
+  var stop6 = null;
   function startReplyBold(doc) {
     addStyle(doc, STYLE_ID9, `[${SOURCE}]{display:none!important}.${VIEW} strong{font-weight:700}`);
-    stop5 = watchGrok(doc, paint4);
+    stop6 = watchGrok(doc, paint4);
     paint4(doc);
   }
   function stopReplyBold(doc) {
-    stop5?.();
-    stop5 = null;
+    stop6?.();
+    stop6 = null;
     for (const view of doc.querySelectorAll(`.${VIEW}`)) view.remove();
     for (const el2 of doc.querySelectorAll(`[${SOURCE}]`)) el2.removeAttribute(SOURCE);
     doc.getElementById(STYLE_ID9)?.remove();
@@ -4400,7 +4512,7 @@ ${PAD}` : "";
   // src/plugins/messageNavigator.js
   var RAIL = "askx-msgnav";
   var STYLE_ID12 = "askx-nav-style";
-  var settings13 = definePluginSettings({
+  var settings14 = definePluginSettings({
     showAssistant: {
       type: OptionType.BOOLEAN,
       label: "包含 Grok 的回复",
@@ -4427,7 +4539,7 @@ ${PAD}` : "";
   var theme = "dark";
   function navMessages(root) {
     const all = getMessages(root);
-    return settings13.store.showAssistant ? all : all.filter((m) => m.role === "user");
+    return settings14.store.showAssistant ? all : all.filter((m) => m.role === "user");
   }
   function makeRail(doc, root) {
     const rail = doc.createElement("div");
@@ -4448,7 +4560,7 @@ ${PAD}` : "";
     const entry = { rail, ticks, panel, meta, list, items: [], key: "" };
     const jump = (i) => {
       const m = entry.items[i];
-      if (m) jumpTo(m, { effect: settings13.store.jumpEffect });
+      if (m) jumpTo(m, { effect: settings14.store.jumpEffect });
     };
     rail.addEventListener("click", (event) => {
       const hit = event.target.closest("[data-index]");
@@ -4595,7 +4707,7 @@ ${PAD}` : "";
     icon: ICONS.navigator,
     tags: ["navigation", "messages"],
     enabledByDefault: true,
-    settings: settings13,
+    settings: settings14,
     start() {
       const doc = app.doc;
       const view = doc.defaultView;
@@ -4624,7 +4736,7 @@ ${PAD}` : "";
       view.addEventListener("scroll", onScroll, { capture: true, passive: true });
       view.addEventListener("resize", onScroll, { passive: true });
       refresh(doc);
-      startMessageKeys(() => !settings13.store.showAssistant);
+      startMessageKeys(() => !settings14.store.showAssistant);
     },
     onSettingsChange() {
       for (const entry of rails.values()) entry.key = "";
@@ -4661,7 +4773,7 @@ ${PAD}` : "";
   var HIDE_MENU = "data-askx-hide-model-menu";
   var HIDE_BUTTON = "data-askx-hide-model-button";
   var GAP = 6;
-  var settings14 = definePluginSettings({
+  var settings15 = definePluginSettings({
     Auto: { type: OptionType.BOOLEAN, label: "显示 Auto", description: "固定显示 Auto 按钮。", default: true },
     Fast: { type: OptionType.BOOLEAN, label: "显示 Fast", description: "固定显示 Fast 按钮。", default: true },
     Expert: { type: OptionType.BOOLEAN, label: "显示 Expert", description: "固定显示 Expert 按钮。", default: true },
@@ -4774,7 +4886,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     watchLayers(doc);
     const root = grokRoots(doc).find((r) => getComposer(r) && modelButton(r));
     const button = root && modelButton(root);
-    const shown2 = MODES.filter((m) => settings14.store[m]);
+    const shown2 = MODES.filter((m) => settings15.store[m]);
     const giveBack = () => {
       stopSettle(doc);
       if (bar) bar.hidden = true;
@@ -4823,7 +4935,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     }
     const width = bar.offsetWidth;
     const height = bar.offsetHeight;
-    const mode = settings14.store.hideMenuButton ? "replace" : "before";
+    const mode = settings15.store.hideMenuButton ? "replace" : "before";
     if (button.getAttribute(HIDE_BUTTON) !== mode) button.setAttribute(HIDE_BUTTON, mode);
     if (button.style.getPropertyValue("--askx-chips-w") !== `${width}px`) button.style.setProperty("--askx-chips-w", `${width}px`);
     const own = button.getBoundingClientRect();
@@ -4855,7 +4967,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     const hit = doc.elementsFromPoint(x, y).find((el2) => !el2.closest(`.${BAR}`));
     return Boolean(hit) && !root.contains(hit);
   }
-  var stop6 = null;
+  var stop7 = null;
   var onScroll2 = null;
   var onTransition = null;
   var layers = null;
@@ -4865,11 +4977,11 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     icon: ICONS.zap,
     tags: ["composer"],
     enabledByDefault: true,
-    settings: settings14,
+    settings: settings15,
     start() {
       const doc = app.doc;
       addStyle(doc, STYLE_ID13, CSS5);
-      stop6 = watchGrok(doc, (d) => render3(d));
+      stop7 = watchGrok(doc, (d) => render3(d));
       onScroll2 = () => {
         if (isGrokShown(doc)) render3(doc, true);
       };
@@ -4886,8 +4998,8 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     onSettingsChange: () => render3(app.doc),
     stop() {
       const doc = app.doc;
-      stop6?.();
-      stop6 = null;
+      stop7?.();
+      stop7 = null;
       stopSettle(doc);
       doc.defaultView.removeEventListener("resize", onScroll2);
       doc.removeEventListener("scroll", onScroll2, { capture: true });
@@ -4909,7 +5021,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   });
 
   // src/plugins/responseNotification.js
-  var settings15 = definePluginSettings({
+  var settings16 = definePluginSettings({
     sound: {
       type: OptionType.BOOLEAN,
       label: "提示音",
@@ -5020,7 +5132,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
       } catch {
       }
     }
-    const url = settings15.store.soundUrl.trim();
+    const url = settings16.store.soundUrl.trim();
     if (!url) {
       chime(c);
       return true;
@@ -5059,17 +5171,17 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     const away = isAway(doc);
     const done = { sound: false, notification: false, toast: false };
     const extra = toastOptions(doc);
-    if (settings15.store.toast && !isGrokShown(doc) && (!doc.hidden || extra?.whileHidden)) {
+    if (settings16.store.toast && !isGrokShown(doc) && (!doc.hidden || extra?.whileHidden)) {
       const toast = showToast("Grok 回复完成，点这里查看。", "info", doc, { ...extra || {}, onClick: reveal });
       toast.dataset.replyDone = "";
       done.toast = true;
     }
-    if (settings15.store.onlyWhenAway && !away) return done;
-    if (settings15.store.sound) {
+    if (settings16.store.onlyWhenAway && !away) return done;
+    if (settings16.store.sound) {
       void playSound();
       done.sound = true;
     }
-    if (settings15.store.browserNotification && typeof GM_notification === "function") {
+    if (settings16.store.browserNotification && typeof GM_notification === "function") {
       GM_notification({ title: "Grok", text: "回复完成。", silent: true, onclick: reveal });
       done.notification = true;
     }
@@ -5081,7 +5193,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     icon: ICONS.bellRing,
     tags: ["notifications"],
     enabledByDefault: true,
-    settings: settings15,
+    settings: settings16,
     start() {
       const doc = app.doc;
       doc.addEventListener("pointerdown", unlock, true);
@@ -5099,7 +5211,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   // src/plugins/statusBadge.js
   var BADGE = "askx-status-dot";
   var STYLE_ID14 = "askx-badge-style";
-  var settings16 = definePluginSettings({
+  var settings17 = definePluginSettings({
     showStreaming: {
       type: OptionType.BOOLEAN,
       label: "回复中",
@@ -5124,7 +5236,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   var SHOW_UP_MS = 8e3;
   var off3 = null;
   var stopWatch4 = null;
-  function visibleState(s = state, opts = settings16.store) {
+  function visibleState(s = state, opts = settings17.store) {
     if (s === "streaming" && opts.showStreaming) return "streaming";
     if (s === "done" && opts.showDone) return "done";
     if (s === "error" && opts.showError) return "error";
@@ -5177,7 +5289,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     icon: ICONS.badge,
     tags: ["notifications"],
     enabledByDefault: true,
-    settings: settings16,
+    settings: settings17,
     start() {
       const doc = app.doc;
       addStyle(doc, STYLE_ID14, CSS6);
@@ -5199,7 +5311,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   // src/plugins/incognito.js
   var LABEL_MARK = "data-askx-private-label";
   var STYLE_ID15 = "askx-private-compact";
-  var settings17 = definePluginSettings({
+  var settings18 = definePluginSettings({
     icon: {
       type: OptionType.SELECT,
       label: "按钮图标",
@@ -5230,7 +5342,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     return out;
   }
   function compact(doc) {
-    const on2 = settings17.store.compactBadge;
+    const on2 = settings18.store.compactBadge;
     const kept = /* @__PURE__ */ new Set();
     for (const root of grokRoots(doc)) {
       for (const { span, badge: badge2, text } of findPrivateLabels(root)) {
@@ -5252,12 +5364,12 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     icon: ICONS.ghost,
     tags: ["privacy"],
     enabledByDefault: true,
-    settings: settings17,
+    settings: settings18,
     askOrder: 20,
     toolbarButtons: () => [{
       id: "private",
       label: "无痕问 Grok",
-      icon: settings17.store.icon === "askx" ? ICONS.ghost : ICONS.ghostNative,
+      icon: settings18.store.icon === "askx" ? ICONS.ghost : ICONS.ghostNative,
       className: "askx-ghost",
       order: 10
     }],
@@ -5373,7 +5485,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   var CHAIN_ICON = "M18.36 5.64c-1.95-1.96-5.11-1.96-7.07 0";
   var LINK_LABELS = ["Link accounts", "关联账号", "連結帳號"];
   var CSS7 = `html[${PAGE_FLAG}] main :is(button, [role="button"]):is(${LINK_LABELS.map((label3) => `[aria-label="${label3}" i]`).join(", ")}, :has(svg path[d^="${CHAIN_ICON}"])){display:none!important}`;
-  var stop7 = null;
+  var stop8 = null;
   var noLinkAccounts_default = definePlugin({
     name: "NoLinkAccounts",
     description: "隐藏 Grok 全页（x.com/i/grok）右上角的“Link accounts”连接提示：空对话时的按钮和对话里的链条图标。",
@@ -5382,11 +5494,11 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     enabledByDefault: true,
     start() {
       addStyle(app.doc, STYLE_ID17, CSS7);
-      stop7 = watchGrok(app.doc);
+      stop8 = watchGrok(app.doc);
     },
     stop() {
-      stop7?.();
-      stop7 = null;
+      stop8?.();
+      stop8 = null;
       app.doc.getElementById(STYLE_ID17)?.remove();
     }
   });
@@ -5406,8 +5518,8 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     "分开保留账号"
   ];
   var NOT_NOW_LABELS = ["Not now", "暂时不要", "以后再说", "暫時不要", "稍後再說", ...SEPARATE_LABELS];
-  var norm = (text) => (text || "").replace(/\s+/g, " ").trim().toLowerCase();
-  var SEPARATE_SET = new Set(SEPARATE_LABELS.map(norm));
+  var norm2 = (text) => (text || "").replace(/\s+/g, " ").trim().toLowerCase();
+  var SEPARATE_SET = new Set(SEPARATE_LABELS.map(norm2));
   var lastBypassByView = /* @__PURE__ */ new WeakMap();
   function isVisible(el2) {
     const r = el2.getBoundingClientRect?.();
@@ -5417,11 +5529,11 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     const hero = root.querySelector?.(HERO);
     const dialog = hero?.closest('[role="dialog"]');
     if (!dialog) return null;
-    const allButtons = [...dialog.querySelectorAll("button")].filter((b) => norm(b.textContent));
+    const allButtons = [...dialog.querySelectorAll("button")].filter((b) => norm2(b.textContent));
     const visible = allButtons.filter(isVisible);
     const buttons = visible.length ? visible : allButtons;
-    const labels = NOT_NOW_LABELS.map(norm);
-    const byText = buttons.find((b) => labels.includes(norm(b.textContent)));
+    const labels = NOT_NOW_LABELS.map(norm2);
+    const byText = buttons.find((b) => labels.includes(norm2(b.textContent)));
     if (byText) return byText;
     const [agree, next] = buttons;
     if (!next) return null;
@@ -5457,7 +5569,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   }
   function isMergeAccountPrompt(button) {
     if (!button) return false;
-    return Boolean(button.closest?.("form")) || SEPARATE_SET.has(norm(button.textContent));
+    return Boolean(button.closest?.("form")) || SEPARATE_SET.has(norm2(button.textContent));
   }
   function goTo(view, path) {
     view.history.pushState({}, "", path);
@@ -5539,7 +5651,7 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   var POST2 = 'article[data-testid="tweet"]';
   var POST_TEXT = '[data-testid="tweetText"]';
   var GROK_MARK = "M12.745 20.54l10.97-8.19";
-  var settings18 = definePluginSettings({
+  var settings19 = definePluginSettings({
     prompt: {
       type: OptionType.STRING,
       multiline: true,
@@ -5598,8 +5710,8 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
   var STYLE_ID18 = "askx-post-grok";
   var CSS8 = `[${TIP_MARK}]{display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:0!important;line-height:0!important}[${TIP_MARK}]>*{display:none!important}[${TIP_MARK}]::after{content:attr(${TIP_MARK});display:block;font-size:11px;line-height:12px;font-weight:500;white-space:nowrap}`;
   function tooltipText() {
-    const custom = String(settings18.store.tooltip || "").trim();
-    return custom || String(settings18.store.prompt || "").trim().split("\n")[0];
+    const custom = String(settings19.store.tooltip || "").trim();
+    return custom || String(settings19.store.prompt || "").trim().split("\n")[0];
   }
   var hovered = null;
   var tips = null;
@@ -5644,17 +5756,17 @@ html[${HIDE_MENU}] [role="menu"] { opacity: 0 !important; pointer-events: none !
     icon: ICONS.quote,
     tags: ["composer"],
     enabledByDefault: true,
-    settings: settings18,
+    settings: settings19,
     // After QuickPrompts, so nothing else rewrites this request.
     askOrder: 95,
     onAsk(ctx2) {
       if (ctx2.trigger.id !== "post-grok") return;
-      const prompt = String(settings18.store.prompt || "").trim();
+      const prompt = String(settings19.store.prompt || "").trim();
       ctx2.template = prompt ? `{url}
 
 ${prompt}` : "{url}";
-      ctx2.plan.autoSend = Boolean(settings18.store.autoSend);
-      ctx2.plan.privateMode = settings18.store.private ? "on" : "off";
+      ctx2.plan.autoSend = Boolean(settings19.store.autoSend);
+      ctx2.plan.privateMode = settings19.store.private ? "on" : "off";
     },
     start() {
       const doc = app.doc;
@@ -5703,7 +5815,7 @@ ${prompt}` : "{url}";
     }
     return count;
   }
-  var stop8 = null;
+  var stop9 = null;
   var noSideScroll_default = definePlugin({
     name: "NoSideScroll",
     description: "Grok 回复下面的建议问题太长时会把小窗撑宽、出现横向滚动条。这个插件让建议问题自动换行，Grok 对话区不再横向滚动；代码块仍可左右滚动。",
@@ -5712,11 +5824,11 @@ ${prompt}` : "{url}";
     enabledByDefault: true,
     start() {
       addStyle(app.doc, STYLE_ID19, CSS9);
-      stop8 = watchGrok(app.doc, (doc) => mark(doc));
+      stop9 = watchGrok(app.doc, (doc) => mark(doc));
     },
     stop() {
-      stop8?.();
-      stop8 = null;
+      stop9?.();
+      stop9 = null;
       app.doc.getElementById(STYLE_ID19)?.remove();
       for (const el2 of app.doc.querySelectorAll(`[${MARK7}]`)) el2.removeAttribute(MARK7);
     }
@@ -5726,7 +5838,7 @@ ${prompt}` : "{url}";
   var MARK8 = "data-askx-post-text";
   var MSGS = "data-askx-msgs";
   var STYLE_ID20 = "askx-post-typography";
-  var settings19 = definePluginSettings({
+  var settings20 = definePluginSettings({
     fullPage: {
       type: OptionType.BOOLEAN,
       label: "Grok 全页也生效",
@@ -5738,14 +5850,14 @@ ${prompt}` : "{url}";
     const out = [];
     const drawer = doc.querySelector(DRAWER);
     if (drawer) out.push(drawer);
-    if (settings19.store.fullPage && doc.documentElement.hasAttribute(PAGE_FLAG)) {
+    if (settings20.store.fullPage && doc.documentElement.hasAttribute(PAGE_FLAG)) {
       const main = doc.querySelector("main");
       if (main) out.push(main);
     }
     return out;
   }
   function css3() {
-    const scope = settings19.store.fullPage ? `:is(${DRAWER}, html[${PAGE_FLAG}] main)` : DRAWER;
+    const scope = settings20.store.fullPage ? `:is(${DRAWER}, html[${PAGE_FLAG}] main)` : DRAWER;
     return `${scope} [${MARK8}]{font-size:15px!important;line-height:20px!important}` + listCss(`${scope} [${MSGS}]`);
   }
   function listCss(base) {
@@ -5816,25 +5928,25 @@ ${prompt}` : "{url}";
     for (const target of toMark) target.setAttribute(MARK8, "");
     return count;
   }
-  var stop9 = null;
+  var stop10 = null;
   var postTypography_default = definePlugin({
     name: "PostTypography",
     description: "Grok 里的消息文字改用和 X 帖子一样的字号与行距（15px / 20px），不再有过大的行距和段距，列表的项距和缩进也随之收紧；小窗和 Grok 全页都生效，全页可单独关闭。",
     icon: ICONS.type,
     tags: ["messages"],
     enabledByDefault: true,
-    settings: settings19,
+    settings: settings20,
     start() {
       const doc = app.doc;
       addStyle(doc, STYLE_ID20, css3());
-      stop9 = watchGrok(doc, markAll);
+      stop10 = watchGrok(doc, markAll);
       markAll(doc);
     },
     onSettingsChange() {
       const doc = app.doc;
       checkedNonLoose = /* @__PURE__ */ new WeakMap();
       addStyle(doc, STYLE_ID20, css3());
-      if (!settings19.store.fullPage) {
+      if (!settings20.store.fullPage) {
         for (const el2 of doc.querySelectorAll(`main [${MARK8}]`)) el2.removeAttribute(MARK8);
         for (const el2 of doc.querySelectorAll(`main [${MSGS}]`)) el2.removeAttribute(MSGS);
       }
@@ -5842,8 +5954,8 @@ ${prompt}` : "{url}";
     },
     stop() {
       const doc = app.doc;
-      stop9?.();
-      stop9 = null;
+      stop10?.();
+      stop10 = null;
       checkedNonLoose = /* @__PURE__ */ new WeakMap();
       doc.getElementById(STYLE_ID20)?.remove();
       for (const el2 of doc.querySelectorAll(`[${MARK8}]`)) el2.removeAttribute(MARK8);
@@ -5855,7 +5967,7 @@ ${prompt}` : "{url}";
   var STYLE_ID21 = "askx-no-voice-mode";
   var VOICE_LABELS = ["Enter voice mode", "Voice mode", "进入语音模式", "语音模式", "進入語音模式", "語音模式"];
   var CSS10 = VOICE_LABELS.map((label3) => `${GROK} :is(button, [role="button"])[aria-label="${label3}" i]`).join(",") + "{display:none!important}";
-  var stop10 = null;
+  var stop11 = null;
   var noVoiceMode_default = definePlugin({
     name: "NoVoiceMode",
     description: "隐藏 Grok 输入框里的语音模式按钮（输入框为空时那个圆形声波按钮）。输入文字后出现的发送按钮不受影响。",
@@ -5864,11 +5976,11 @@ ${prompt}` : "{url}";
     enabledByDefault: true,
     start() {
       addStyle(app.doc, STYLE_ID21, CSS10);
-      stop10 = watchGrok(app.doc);
+      stop11 = watchGrok(app.doc);
     },
     stop() {
-      stop10?.();
-      stop10 = null;
+      stop11?.();
+      stop11 = null;
       app.doc.getElementById(STYLE_ID21)?.remove();
     }
   });
@@ -5959,7 +6071,7 @@ ${prompt}` : "{url}";
     const icon2 = cleanIcon(raw.icon, name);
     return { name, icon: icon2, template, private: Boolean(raw.private), autoSend: Boolean(raw.autoSend) };
   }
-  var settings20 = definePluginSettings({
+  var settings21 = definePluginSettings({
     presets: {
       type: OptionType.COMPONENT,
       component: "presets",
@@ -5984,17 +6096,17 @@ ${prompt}` : "{url}";
     icon: ICONS.zap,
     tags: ["composer"],
     enabledByDefault: true,
-    settings: settings20,
+    settings: settings21,
     // Runs last so a preset's own template, private and auto-send win.
     askOrder: 90,
     // Inside Grok (follow-up) only the non-private presets make sense: a
     // private chat would have to start over.
-    toolbarButtons: () => settings20.store.presets.map((preset, index2) => ({
+    toolbarButtons: () => settings21.store.presets.map((preset, index2) => ({
       id: "preset",
       label: `${preset.name}${preset.private ? "（无痕）" : ""}`,
       text: preset.name,
       iconUrl: iconUrlKind(preset.icon) === "invalid" ? "" : preset.icon,
-      className: settings20.store.showLabels ? "askx-prompt" : "askx-prompt askx-icon-only",
+      className: settings21.store.showLabels ? "askx-prompt" : "askx-prompt askx-icon-only",
       data: preset.private ? { private: "true" } : {},
       preset: index2,
       contexts: preset.private ? ["post"] : ["post", "grok"],
@@ -6002,7 +6114,7 @@ ${prompt}` : "{url}";
     })),
     onAsk(ctx2) {
       if (ctx2.trigger.id !== "preset") return;
-      const preset = settings20.store.presets[ctx2.trigger.preset];
+      const preset = settings21.store.presets[ctx2.trigger.preset];
       if (!preset) return;
       if (!ctx2.prompt) ctx2.template = preset.template;
       ctx2.plan.autoSend = preset.autoSend;
@@ -6011,7 +6123,7 @@ ${prompt}` : "{url}";
   });
 
   // src/plugins/quoteFormat.js
-  var settings21 = definePluginSettings({
+  var settings22 = definePluginSettings({
     template: {
       type: OptionType.STRING,
       multiline: true,
@@ -6026,15 +6138,15 @@ ${prompt}` : "{url}";
     icon: ICONS.textQuote,
     tags: ["composer"],
     enabledByDefault: true,
-    settings: settings21,
+    settings: settings22,
     askOrder: 30,
     onAsk(ctx2) {
-      ctx2.template = settings21.store.template;
+      ctx2.template = settings22.store.template;
     }
   });
 
   // src/meta-info.js
-  var META = { name: "Ask X", version: "1.24.11", release: "20261215" };
+  var META = { name: "Ask X", version: "1.25.0", release: "20261219" };
 
   // src/ui/settingsModal.js
   var CATEGORIES = [
@@ -6342,7 +6454,7 @@ ${prompt}` : "{url}";
   var QUOTE = "askx-uq";
   var MARK10 = "askx-uq-mark";
   var STYLE_ID22 = "askx-user-quotes";
-  var settings22 = definePluginSettings({
+  var settings23 = definePluginSettings({
     italic: {
       type: OptionType.BOOLEAN,
       label: "斜体",
@@ -6360,10 +6472,10 @@ ${prompt}` : "{url}";
     return [
       // One box per quote line, so the bar runs down every wrapped line.
       // min-height keeps the bar on blank lines inside a multi-paragraph quote.
-      `.${QUOTE}{display:inline-block;max-width:100%;min-height:1.3em;vertical-align:top;box-sizing:border-box;border-left:3px solid rgb(113,118,123);padding-left:8px;font-style:${settings22.store.italic ? "italic" : "inherit"}}`,
+      `.${QUOTE}{display:inline-block;max-width:100%;min-height:1.3em;vertical-align:top;box-sizing:border-box;border-left:3px solid rgb(113,118,123);padding-left:8px;font-style:${settings23.store.italic ? "italic" : "inherit"}}`,
       // The ">" stays in the text (copying keeps it) but takes no space.
       `.${MARK10}{font-size:0;line-height:0;font-style:normal;user-select:text}`,
-      settings22.store.quotes ? `.${QUOTE}-text::before{content:"\\201C"}.${QUOTE}-text::after{content:"\\201D"}` : ""
+      settings23.store.quotes ? `.${QUOTE}-text::before{content:"\\201C"}.${QUOTE}-text::after{content:"\\201D"}` : ""
     ].join("\n");
   }
   function applyStyle(doc = app.doc) {
@@ -6428,7 +6540,7 @@ ${prompt}` : "{url}";
     icon: ICONS.userQuotes,
     tags: ["messages"],
     enabledByDefault: true,
-    settings: settings22,
+    settings: settings23,
     start() {
       applyStyle();
       setTransform("quotes", transform2);
@@ -6466,6 +6578,7 @@ ${prompt}` : "{url}";
     statusBadge_default,
     grokState_default,
     autoRetry_default,
+    autoReconnect_default,
     toasts_default,
     menuCommands_default,
     noSuggestions_default,

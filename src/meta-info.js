@@ -1,1 +1,1 @@
-export const META = { name: 'Ask X', version: '1.24.11', release: '20261215' };
+export const META = { name: 'Ask X', version: '1.25.0', release: '20261219' };

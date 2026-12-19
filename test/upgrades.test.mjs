@@ -517,3 +517,61 @@ test('refreshFromMutations skips timeline subtrees outside #layers without scann
   assert.equal(refreshFromMutations([{ type: 'childList', target: doc.getElementById('feed'), addedNodes: [tweet], removedNodes: [] }], doc), 0);
   assert.equal(scanned, 0, 'must not scan timeline tweet subtrees for GrokDrawer');
 });
+
+test('AutoReconnect: detects disconnected banner in drawer/page, clicks once per button, and enforces per-minute cap', async () => {
+  const { check: reconnectCheck, findReconnect, resetReconnect } = await import('../src/plugins/autoReconnect.js');
+  resetReconnect();
+
+  // Works inside GrokDrawer even if the composer is hidden during disconnect.
+  const dom = new JSDOM(`<!doctype html><body>
+    <main><button id="outside">Reconnect</button></main>
+    <div id="layers"><div data-testid="GrokDrawer">
+      <div class="err"><span>Grok has been disconnected. Please try reconnecting.</span>
+        <button id="rec" type="button"><svg></svg><span>Reconnect</span></button>
+      </div>
+    </div></div>
+  </body>`, { url: 'https://x.com/home' });
+  windows.push(dom.window);
+  const doc = dom.window.document;
+  const manager = setupManager(doc);
+  manager.mergePluginData('AutoReconnect', { delay: 0, maxAttempts: 2 });
+
+  const btn = doc.getElementById('rec');
+  let clicks = 0;
+  btn.addEventListener('click', () => { clicks += 1; });
+
+  assert.equal(findReconnect(doc.querySelector('[data-testid="GrokDrawer"]')), btn);
+  assert.equal(reconnectCheck(doc, 1000), 'scheduled');
+  assert.equal(reconnectCheck(doc, 1100), null, 'same button is never clicked twice');
+  await new Promise((r) => dom.window.setTimeout(r, 25));
+  assert.equal(clicks, 1);
+
+  // Second disconnect with a fresh Chinese button succeeds within the cap.
+  btn.remove();
+  const btn2 = doc.createElement('button');
+  btn2.textContent = '重新连接';
+  let clicks2 = 0;
+  btn2.addEventListener('click', () => { clicks2 += 1; });
+  doc.querySelector('[data-testid="GrokDrawer"] .err').appendChild(btn2);
+  assert.equal(reconnectCheck(doc, 2000), 'scheduled');
+  await new Promise((r) => dom.window.setTimeout(r, 25));
+  assert.equal(clicks2, 1);
+
+  // Third disconnect within 60s hits cooldown.
+  btn2.remove();
+  const btn3 = doc.createElement('button');
+  btn3.textContent = 'Reconnect';
+  doc.querySelector('[data-testid="GrokDrawer"] .err').appendChild(btn3);
+  assert.equal(reconnectCheck(doc, 3000), 'cooldown');
+
+  // After 60s window expires, a new button can reconnect again.
+  btn3.remove();
+  const btn4 = doc.createElement('button');
+  btn4.textContent = 'Reconnect';
+  doc.querySelector('[data-testid="GrokDrawer"] .err').appendChild(btn4);
+  assert.equal(reconnectCheck(doc, 65_000), 'scheduled');
+
+  // Outside GrokDrawer on /home is ignored.
+  btn4.remove();
+  assert.equal(reconnectCheck(doc, 70_000), null);
+});
